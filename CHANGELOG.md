@@ -8,6 +8,9 @@
 * Dependency Updates
   * Updated [`ulikunitz/xz`](https://github.com/ulikunitz/xz)
     from `v0.5.17` to `v0.5.18`.
+* Documentation Updates
+  * Update comments in `fail2ban/jail.d/dps8m-proxy.conf` to note
+    that the default configuration expects `--static-console-log`.
 
 # v1.2.20 (2026-11-23 05:59:50)
 
