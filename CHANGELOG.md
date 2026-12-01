@@ -5,9 +5,42 @@
 
 # v1.2.21-dev
 
+* New Features & Improvements
+  * Added a configurable `--dial-timeout` option, defaulting to 30
+    seconds, for TCP and UNIX-domain socket connections to the TELNET
+    target.
+  * Target connection attempts are now properly canceled when the
+    associated SSH connection or session terminates.
+  * The SSH handshake, first-session-channel, and backend-dial timeouts
+    respect applicable `--time-max` and `--time-def-max` limits.
+  * Improved terminal-type and log-field sanitization
+  * Corrected TELNET terminal-type (`TTYPE`) handling to properly
+    escape IAC bytes in subnegotiation data.
+  * Improved the monitor-session cleanup when the monitoring client
+    unexpectedly disconnects or closes its session channel.
+  * Fixed TELNET negotiation parsing to correctly handle commands and
+    subnegotiations fragmented across multiple TCP reads.
+  * Improved overall connection cleanup.
+  * Improved SSH connection management to ensure that the SSH transport
+    is always closed and connection resources are released.
+  * Added a timeout for establishing the first SSH session channel
+    (after the SSH handshake).
+  * Added a new `--max-connections` option to limit the maximum number
+    of concurrent SSH connections.
+  * Fixed an issue where an unreadable or invalid access-control list
+    could result in configured IP restrictions not being enforced at
+    initial startup.
 * Dependency Updates
   * Updated [`ulikunitz/xz`](https://github.com/ulikunitz/xz)
     from `v0.5.17` to `v0.5.18`.
+  * Updated [`gorilla/websocket`](https://github.com/gorilla/websocket)
+    from `v1.5.3` to `v1.5.4-0.20240701034025-d67f41855da4`.
+* Testing Improvements
+  * Added some regression tests covering access-control initialization
+    and reload failures, connection limits and lifecycle management,
+    timeout calculations, fragmented TELNET negotiation sequences,
+    monitor disconnections, terminal-type escaping, and the backend
+    target connection cancellation routines.
 * Documentation Updates
   * Update comments in `fail2ban/jail.d/dps8m-proxy.conf` to note
     that the default configuration expects `--static-console-log`.
@@ -2176,5 +2209,5 @@ eval: (setq-local display-fill-column-indicator-column 72)
 eval: (display-fill-column-indicator-mode 1)
 End:
 -->
-<!-- vim: set ft=markdown expandtab cc=72 : -->
+<!-- vim: set ft=markdown expandtab cc=72 conceallevel=0 : -->
 <!-- EOF -->

@@ -29,7 +29,7 @@ func handleSignal(s os.Signal) {
 		log.Printf("%sSIGHUP received: Reloading whitelist and/or blacklist.\r\n",
 			bellPrefix())
 
-		reloadLists()
+		_ = reloadLists()
 
 		reopenConsoleLog()
 
