@@ -273,6 +273,7 @@ FILEID: 698e77d8-6bd2-11f0-9441-80ee73e9b8e7
 boyter
 brightgreen
 ckscripts
+conceallevel
 cread
 errcheck
 expandtab
