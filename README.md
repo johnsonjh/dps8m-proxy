@@ -125,7 +125,7 @@ A recent version of [Go](https://go.dev/) 🐹 is required to build
   arguments:
 
 ```plaintext
-DPS8M Proxy v1.2.21-dev (2026-Dec-01 ga938a41) [linux/amd64]
+DPS8M Proxy v1.2.21-dev (2026-Dec-01 gacd315a) [linux/amd64]
 
 Usage for proxy:
 
@@ -345,31 +345,31 @@ are, hopefully, documented here:
   name and version of the Go toolchain used to build the software:
 
 ```plaintext
-DPS8M Proxy v1.2.21-dev (2026-Dec-01 ga938a41) [linux/amd64]
+DPS8M Proxy v1.2.21-dev (2026-Dec-01 gacd315a) [linux/amd64]
 
-+===========================+======================================+
-| Component                 | Version                              |
-+===========================+======================================+
-| dps8m/proxy               | v1.2.21-dev                          |
-| arl/statsviz              | v0.8.2                               |
-| google/gops               | v0.3.29                              |
-| gorilla/websocket         | v1.5.4-0.20240701034025-d67f41855da4 |
-| hashicorp/mdns            | v1.0.7                               |
-| klauspost/compress        | v1.20.5                              |
-| miekg/dns                 | v1.1.73                              |
-| sorairolake/lzip-go       | v0.3.8                               |
-| spf13/pflag               | v1.1.0                               |
-| ulikunitz/xz              | v0.5.18                              |
-| go.etcd.io/bbolt          | v1.5.0                               |
-| golang.org/x/crypto       | v0.59.0                              |
-| golang.org/x/net          | v0.63.0                              |
-| golang.org/x/sys          | v0.50.0                              |
-| golang.org/x/term         | v0.48.0                              |
-| golang.org/x/text         | v0.44.0                              |
-| kernel.org/.../libcap/cap | v1.2.78                              |
-| kernel.org/.../libcap/psx | v1.2.78                              |
-| Go compiler (gc)          | v1.27.4                              |
-+===========================+======================================+
++===========================+=================================+
+| Component                 | Version                         |
++===========================+=================================+
+| dps8m/proxy               | v1.2.21-dev                     |
+| arl/statsviz              | v0.8.2                          |
+| google/gops               | v0.3.29                         |
+| gorilla/websocket         | v1.5.4* (2024-Jul-01, gd67f418) |
+| hashicorp/mdns            | v1.0.7                          |
+| klauspost/compress        | v1.20.5                         |
+| miekg/dns                 | v1.1.73                         |
+| sorairolake/lzip-go       | v0.3.8                          |
+| spf13/pflag               | v1.1.0                          |
+| ulikunitz/xz              | v0.5.18                         |
+| go.etcd.io/bbolt          | v1.5.0                          |
+| golang.org/x/crypto       | v0.59.0                         |
+| golang.org/x/net          | v0.63.0                         |
+| golang.org/x/sys          | v0.50.0                         |
+| golang.org/x/term         | v0.48.0                         |
+| golang.org/x/text         | v0.44.0                         |
+| kernel.org/.../libcap/cap | v1.2.78                         |
+| kernel.org/.../libcap/psx | v1.2.78                         |
+| Go compiler (gc)          | v1.27.4                         |
++===========================+=================================+
 ```
 
 * If you need to see additional details about the `proxy` binary,
@@ -650,10 +650,10 @@ predecessor (code statistics 📈 provided by
 <th>23</th>
 <th>13086</th>
 <th>2841</th>
-<th>798</th>
-<th>9447</th>
+<th>797</th>
+<th>9448</th>
 <th>2242</th>
-<th>314682</th>
+<th>314677</th>
 <th>5515</th>
 </tr><tr>
 <th>Shell</th>
@@ -721,10 +721,10 @@ predecessor (code statistics 📈 provided by
 <th>34</th>
 <th>15302</th>
 <th>3219</th>
-<th>1255</th>
-<th>10828</th>
+<th>1254</th>
+<th>10829</th>
 <th>2473</th>
-<th>399788</th>
+<th>399783</th>
 <th>6903</th>
 </tr></tfoot></table>
 
