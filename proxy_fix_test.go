@@ -1,0 +1,1484 @@
+///////////////////////////////////////////////////////////////////////////////////////////////////
+// DPS8M Proxy - proxy_fix_test.go
+// Copyright (c) 2026 Jeffrey H. Johnson
+// Copyright (c) 2026 The DPS8M Development Team
+// SPDX-License-Identifier: MIT
+// scspell-id: 9ffc84b2-edc8-11f1-9b31-80ee73e9b8e7
+///////////////////////////////////////////////////////////////////////////////////////////////////
+
+// DPS8M Proxy
+//
+//nolint:godoclint,nolintlint
+package main
+
+///////////////////////////////////////////////////////////////////////////////////////////////////
+
+import (
+	"bytes"
+	"context"
+	"crypto/ed25519"
+	cryptorand "crypto/rand"
+	"errors"
+	"fmt"
+	"io"
+	"log"
+	"net"
+	"os"
+	"path/filepath"
+	"runtime"
+	"strings"
+	"sync"
+	"sync/atomic"
+	"testing"
+	"time"
+
+	"go.uber.org/goleak"
+	"golang.org/x/crypto/ssh"
+	"golang.org/x/text/encoding/charmap"
+)
+
+///////////////////////////////////////////////////////////////////////////////////////////////////
+
+func TestReloadListsFailsWithoutReplacingActiveLists( //nolint:paralleltest,tparallel,nolintlint
+	t *testing.T,
+) {
+	originalBlacklistFile := blacklistFile
+	originalWhitelistFile := whitelistFile
+	originalBlacklist := blacklistedNetworks
+	originalWhitelist := whitelistedNetworks
+	originalLogOutput := log.Writer()
+
+	defer func() {
+		blacklistFile = originalBlacklistFile
+		whitelistFile = originalWhitelistFile
+
+		networksMutex.Lock()
+		blacklistedNetworks = originalBlacklist
+		whitelistedNetworks = originalWhitelist
+		networksMutex.Unlock()
+
+		log.SetOutput(originalLogOutput)
+	}()
+
+	log.SetOutput(io.Discard)
+
+	tmpDir := t.TempDir()
+	blacklistPath := filepath.Join(tmpDir, "blacklist.txt")
+	whitelistPath := filepath.Join(tmpDir, "whitelist.txt")
+
+	err := osWriteFile(blacklistPath, []byte("192.0.2.10\n"))
+	if err != nil {
+		t.Fatalf("write blacklist: %v", err)
+	}
+
+	err = osWriteFile(whitelistPath, []byte("198.51.100.20\n"))
+	if err != nil {
+		t.Fatalf("write whitelist: %v", err)
+	}
+
+	blacklistFile = blacklistPath
+	whitelistFile = whitelistPath
+
+	err = reloadLists()
+	if err != nil {
+		t.Fatalf("initial valid list load failed: %v", err)
+	}
+
+	networksMutex.RLock()
+
+	oldBlacklist := append([]*net.IPNet(nil), blacklistedNetworks...)
+	oldWhitelist := append([]*net.IPNet(nil), whitelistedNetworks...)
+
+	networksMutex.RUnlock()
+
+	if len(oldBlacklist) != 1 || len(oldWhitelist) != 1 {
+		t.Fatalf("unexpected active lists after valid load: blacklist=%d whitelist=%d",
+			len(oldBlacklist), len(oldWhitelist))
+	}
+
+	err = osWriteFile(blacklistPath, []byte("203.0.113.30\n"))
+	if err != nil {
+		t.Fatalf("replace blacklist: %v", err)
+	}
+
+	whitelistFile = filepath.Join(tmpDir, "missing-whitelist.txt")
+
+	err = reloadLists()
+	if err == nil {
+		t.Fatal("reloadLists() succeeded with an unreadable configured whitelist")
+	}
+
+	networksMutex.RLock()
+
+	gotBlacklist := append([]*net.IPNet(nil), blacklistedNetworks...)
+	gotWhitelist := append([]*net.IPNet(nil), whitelistedNetworks...)
+
+	networksMutex.RUnlock()
+
+	if len(gotBlacklist) != 1 || gotBlacklist[0].String() != oldBlacklist[0].String() {
+		t.Fatalf("failed reload replaced active blacklist: got %v, want %v",
+			gotBlacklist, oldBlacklist)
+	}
+
+	if len(gotWhitelist) != 1 || gotWhitelist[0].String() != oldWhitelist[0].String() {
+		t.Fatalf("failed reload replaced active whitelist: got %v, want %v",
+			gotWhitelist, oldWhitelist)
+	}
+}
+
+///////////////////////////////////////////////////////////////////////////////////////////////////
+
+func TestReloadListsReturnsErrorOnInitialACLFailures( //nolint:paralleltest,tparallel,nolintlint
+	t *testing.T,
+) {
+	originalBlacklistFile := blacklistFile
+	originalWhitelistFile := whitelistFile
+	originalBlacklist := blacklistedNetworks
+	originalWhitelist := whitelistedNetworks
+	originalLogOutput := log.Writer()
+
+	defer func() {
+		blacklistFile = originalBlacklistFile
+		whitelistFile = originalWhitelistFile
+
+		networksMutex.Lock()
+		blacklistedNetworks = originalBlacklist
+		whitelistedNetworks = originalWhitelist
+		networksMutex.Unlock()
+
+		log.SetOutput(originalLogOutput)
+	}()
+
+	log.SetOutput(io.Discard)
+
+	tmpDir := t.TempDir()
+
+	tests := []struct {
+		name          string
+		blacklistFile string
+		whitelistFile string
+	}{
+		{
+			name:          "blacklist read failure",
+			blacklistFile: filepath.Join(tmpDir, "missing-blacklist.txt"),
+		},
+		{
+			name:          "whitelist read failure",
+			whitelistFile: filepath.Join(tmpDir, "missing-whitelist.txt"),
+		},
+		{
+			name:          "both ACL read failures",
+			blacklistFile: filepath.Join(tmpDir, "missing-blacklist-both.txt"),
+			whitelistFile: filepath.Join(tmpDir, "missing-whitelist-both.txt"),
+		},
+	}
+
+	for _, tt := range tests { //nolint:paralleltest,tparallel,nolintlint
+		t.Run(tt.name, func(t *testing.T) {
+			blacklistFile = tt.blacklistFile
+			whitelistFile = tt.whitelistFile
+
+			networksMutex.Lock()
+			blacklistedNetworks = nil
+			whitelistedNetworks = nil
+			networksMutex.Unlock()
+
+			err := reloadLists()
+			if err == nil {
+				t.Fatal("reloadLists() succeeded with a missing configured ACL")
+			}
+
+			networksMutex.RLock()
+
+			blacklistLen := len(blacklistedNetworks)
+			whitelistLen := len(whitelistedNetworks)
+
+			networksMutex.RUnlock()
+
+			if blacklistLen != 0 || whitelistLen != 0 {
+				t.Fatalf("failed initial load modified active ACLs: blacklist=%d whitelist=%d",
+					blacklistLen, whitelistLen)
+			}
+		})
+	}
+
+	invalidPath := filepath.Join(tmpDir, "invalid-blacklist.txt")
+
+	err := osWriteFile(invalidPath, []byte("not-an-ip-or-network\n"))
+	if err != nil {
+		t.Fatalf("write invalid blacklist: %v", err)
+	}
+
+	blacklistFile = invalidPath
+	whitelistFile = ""
+
+	networksMutex.Lock()
+	blacklistedNetworks = nil
+	whitelistedNetworks = nil
+	networksMutex.Unlock()
+
+	err = reloadLists()
+	if err == nil {
+		t.Fatal("reloadLists() succeeded with malformed ACL content")
+	}
+
+	networksMutex.RLock()
+
+	blacklistLen := len(blacklistedNetworks)
+	whitelistLen := len(whitelistedNetworks)
+
+	networksMutex.RUnlock()
+
+	if blacklistLen != 0 || whitelistLen != 0 {
+		t.Fatalf("malformed initial ACL modified active lists: blacklist=%d whitelist=%d",
+			blacklistLen, whitelistLen)
+	}
+}
+
+///////////////////////////////////////////////////////////////////////////////////////////////////
+
+func TestReloadListsWhitelistOnlyInstallsDefaultDeny( //nolint:paralleltest,tparallel,nolintlint
+	t *testing.T,
+) {
+	originalBlacklistFile := blacklistFile
+	originalWhitelistFile := whitelistFile
+	originalBlacklist := blacklistedNetworks
+	originalWhitelist := whitelistedNetworks
+	originalLogOutput := log.Writer()
+
+	defer func() {
+		blacklistFile = originalBlacklistFile
+		whitelistFile = originalWhitelistFile
+
+		networksMutex.Lock()
+		blacklistedNetworks = originalBlacklist
+		whitelistedNetworks = originalWhitelist
+		networksMutex.Unlock()
+
+		log.SetOutput(originalLogOutput)
+	}()
+
+	log.SetOutput(io.Discard)
+
+	blacklistFile = ""
+	whitelistFile = filepath.Join(t.TempDir(), "whitelist.txt")
+
+	err := osWriteFile(whitelistFile, []byte("192.0.2.10\n"))
+	if err != nil {
+		t.Fatalf("write whitelist: %v", err)
+	}
+
+	err = reloadLists()
+	if err != nil {
+		t.Fatalf("valid whitelist-only load failed: %v", err)
+	}
+
+	networksMutex.RLock()
+
+	blacklist := append([]*net.IPNet(nil), blacklistedNetworks...)
+	whitelist := append([]*net.IPNet(nil), whitelistedNetworks...)
+
+	networksMutex.RUnlock()
+
+	if len(blacklist) != 2 || len(whitelist) != 1 {
+		t.Fatalf("whitelist-only policy not installed: blacklist=%d whitelist=%d",
+			len(blacklist), len(whitelist))
+	}
+
+	for _, ip := range []net.IP{net.ParseIP("192.0.2.10"), net.ParseIP("2001:db8::10")} {
+		blocked := false
+
+		for _, network := range blacklist {
+			if network.Contains(ip) {
+				blocked = true
+
+				break
+			}
+		}
+
+		if !blocked {
+			t.Errorf("whitelist-only policy does not default-deny %s", ip)
+		}
+	}
+}
+
+///////////////////////////////////////////////////////////////////////////////////////////////////
+
+func TestReserveConnectionSlot(t *testing.T) { //nolint:paralleltest,tparallel,nolintlint
+	var counter atomic.Uint64
+
+	const limit = uint64(7)
+
+	const attempts = 64
+
+	var winners atomic.Uint64
+
+	var wg sync.WaitGroup
+
+	start := make(chan struct{})
+
+	for range attempts {
+		wg.Go(func() {
+			<-start
+
+			if reserveConnectionSlot(&counter, limit) {
+				winners.Add(1)
+			}
+		})
+	}
+
+	close(start)
+	wg.Wait()
+
+	if got := winners.Load(); got != limit {
+		t.Fatalf("successful reservations = %d, want %d", got, limit)
+	}
+
+	if got := counter.Load(); got != limit {
+		t.Fatalf("reserved connection count = %d, want %d", got, limit)
+	}
+
+	if !reserveConnectionSlot(&counter, 0) {
+		t.Fatal("unlimited connection mode rejected a reservation")
+	}
+
+	if got := counter.Load(); got != limit+1 {
+		t.Fatalf("unlimited reservation count = %d, want %d", got, limit+1)
+	}
+}
+
+///////////////////////////////////////////////////////////////////////////////////////////////////
+
+func TestReleaseConnectionSlot(t *testing.T) { //nolint:paralleltest,tparallel,nolintlint
+	originalCount := connectionsInFlight.Load()
+	originalGraceful := gracefulShutdownMode.Load()
+
+	defer func() {
+		connectionsInFlight.Store(originalCount)
+		gracefulShutdownMode.Store(originalGraceful)
+	}()
+
+	gracefulShutdownMode.Store(false)
+	connectionsInFlight.Store(1)
+
+	releaseConnectionSlot()
+
+	if got := connectionsInFlight.Load(); got != 0 {
+		t.Fatalf("connectionsInFlight after release = %d, want 0", got)
+	}
+}
+
+///////////////////////////////////////////////////////////////////////////////////////////////////
+
+func TestConnectionCancelRunsExactlyOnce(t *testing.T) { //nolint:paralleltest,tparallel,nolintlint
+	var calls atomic.Uint64
+
+	conn := &Connection{
+		cancelFunc: func() { calls.Add(1) },
+	}
+
+	const callers = 32
+
+	var wg sync.WaitGroup
+
+	for range callers {
+		wg.Go(func() {
+			conn.cancel()
+		})
+	}
+
+	wg.Wait()
+
+	if got := calls.Load(); got != 1 {
+		t.Fatalf("cancel function called %d times, want exactly once", got)
+	}
+}
+
+///////////////////////////////////////////////////////////////////////////////////////////////////
+
+func TestConnectionTimeoutBounds(t *testing.T) { //nolint:paralleltest,tparallel,nolintlint
+	originalTimeMax := timeMax
+	originalTimeDefMax := timeDefMax
+
+	defer func() {
+		timeMax = originalTimeMax
+		timeDefMax = originalTimeDefMax
+	}()
+
+	now := time.Date(2026, 12, 1, 12, 0, 0, 0, time.UTC)
+	conn := &Connection{
+		startTime:       now.Add(-4 * time.Second),
+		isDefaultTarget: false,
+	}
+
+	timeMax = 20 * time.Second
+	timeDefMax = 0
+
+	if got, want := boundedConnectionTimeout(conn, 30*time.Second, now),
+		16*time.Second; got != want {
+		t.Fatalf("global time-max bound = %s, want %s", got, want)
+	}
+
+	conn.isDefaultTarget = true
+	timeDefMax = 10 * time.Second
+
+	if got, want := boundedConnectionTimeout(conn, 30*time.Second, now),
+		6*time.Second; got != want {
+		t.Fatalf("default-target time-max bound = %s, want %s", got, want)
+	}
+
+	conn.isDefaultTarget = false
+	timeMax = 0
+
+	if got, want := boundedConnectionTimeout(conn, 30*time.Second, now),
+		30*time.Second; got != want {
+		t.Fatalf("unlimited time-max bound = %s, want %s", got, want)
+	}
+
+	if got := boundedConnectionTimeout(conn, 0, now); got != 0 {
+		t.Fatalf("disabled dial-timeout without time-max = %s, want 0", got)
+	}
+
+	timeMax = 20 * time.Second
+	if got, want := boundedConnectionTimeout(conn, 0, now), 16*time.Second; got != want {
+		t.Fatalf("disabled dial-timeout with time-max = %s, want remaining budget %s", got, want)
+	}
+
+	timeMax = 4 * time.Second
+	if got := boundedConnectionTimeout(conn, 30*time.Second, now); got >= 0 {
+		t.Fatalf("exactly exhausted connection budget = %s, want an immediate timeout", got)
+	}
+
+	timeMax = 2 * time.Second
+	if got := boundedConnectionTimeout(conn, 30*time.Second, now); got >= 0 {
+		t.Fatalf("expired connection budget = %s, want an immediate timeout", got)
+	}
+
+	if got := boundedConnectionTimeout(conn, 0, now); got >= 0 {
+		t.Fatalf(
+			"expired connection budget with disabled dial-timeout = %s, want an immediate timeout",
+			got,
+		)
+	}
+
+	timeMax = 5 * time.Second
+	if got, want := effectiveSSHHandshakeTimeout(), 5*time.Second; got != want {
+		t.Fatalf("SSH handshake timeout = %s, want %s", got, want)
+	}
+
+	timeMax = 60 * time.Second
+
+	if got, want := effectiveSSHHandshakeTimeout(), sshHandshakeTimeout; got != want {
+		t.Fatalf("SSH handshake timeout = %s, want default %s", got, want)
+	}
+}
+
+///////////////////////////////////////////////////////////////////////////////////////////////////
+
+func TestDialTimeoutValidation(t *testing.T) { //nolint:paralleltest,tparallel,nolintlint
+	original := backendDialTimeout
+	defer func() { backendDialTimeout = original }()
+
+	backendDialTimeout = -time.Second
+
+	err := validateTimeouts()
+	if err == nil || !strings.Contains(err.Error(), "--dial-timeout") {
+		t.Fatalf("negative dial timeout validation error = %v, want --dial-timeout error", err)
+	}
+
+	backendDialTimeout = 0
+
+	err = validateTimeouts()
+	if err != nil {
+		t.Fatalf("zero dial timeout should disable only the deadline: %v", err)
+	}
+}
+
+///////////////////////////////////////////////////////////////////////////////////////////////////
+
+func TestContextUntilDoneCancelsOnSignal(t *testing.T) { //nolint:paralleltest,tparallel,nolintlint
+	done := make(chan struct{})
+
+	ctx, cancel := contextUntilDone(context.Background(), done)
+	defer cancel()
+
+	close(done)
+
+	select {
+	case <-ctx.Done():
+	case <-time.After(time.Second):
+		t.Fatal("child context was not canceled when the signal channel closed")
+	}
+
+	parent, parentCancel := context.WithCancel(context.Background())
+	defer parentCancel()
+
+	child, childCancel := contextUntilDone(parent, make(chan struct{}))
+
+	parentCancel()
+
+	select {
+	case <-child.Done():
+	case <-time.After(time.Second):
+		childCancel()
+		t.Fatal("child context was not canceled with its parent")
+	}
+
+	childCancel()
+}
+
+///////////////////////////////////////////////////////////////////////////////////////////////////
+
+func TestTelnetStreamDecoderPreservesFragmentedCommands( //nolint:paralleltest,tparallel,nolintlint
+	t *testing.T,
+) {
+	stream := []byte{
+		'a', 0x82,
+		TelcmdIAC, TelcmdWILL, TeloptEcho,
+		TelcmdIAC, TelcmdSB, TeloptTTYPE, TelnetIs, 'X',
+		TelcmdIAC, TelcmdIAC, 'Y', TelcmdIAC, TelcmdSE,
+		0x82,
+	}
+
+	want := append([]byte{'a'}, []byte("é")...)
+	want = append(want,
+		TelcmdIAC, TelcmdWILL, TeloptEcho,
+		TelcmdIAC, TelcmdSB, TeloptTTYPE, TelnetIs, 'X',
+		TelcmdIAC, TelcmdIAC, 'Y', TelcmdIAC, TelcmdSE,
+	)
+	want = append(want, []byte("é")...)
+
+	for first := 0; first <= len(stream); first++ {
+		for second := first; second <= len(stream); second++ {
+			decoder := &telnetStreamDecoder{decoder: charmap.CodePage437.NewDecoder()}
+
+			got := make([]byte, 0, len(want))
+			got = append(got, decoder.Decode(stream[:first])...)
+			got = append(got, decoder.Decode(stream[first:second])...)
+			got = append(got, decoder.Decode(stream[second:])...)
+			got = append(got, decoder.Flush()...)
+
+			if !bytes.Equal(got, want) {
+				t.Fatalf("fragmented decode at [%d,%d]:\n got %v\nwant %v",
+					first, second, got, want)
+			}
+		}
+	}
+}
+
+///////////////////////////////////////////////////////////////////////////////////////////////////
+
+func TestTelnetStreamDecoderIncompleteCommands( //nolint:paralleltest,tparallel,nolintlint
+	t *testing.T,
+) {
+	decoder := &telnetStreamDecoder{decoder: charmap.CodePage437.NewDecoder()}
+
+	first := decoder.Decode([]byte{TelcmdIAC, TelcmdWILL})
+	if !bytes.Equal(first, []byte{TelcmdIAC, TelcmdWILL}) {
+		t.Fatalf("incomplete negotiation prefix = %v, want IAC WILL", first)
+	}
+
+	second := decoder.Decode([]byte{TeloptEcho, 'A'})
+	if !bytes.Equal(second, []byte{TeloptEcho, 'A'}) {
+		t.Fatalf("negotiation option and following data = %v, want %v",
+			second, []byte{TeloptEcho, 'A'})
+	}
+
+	decoder = &telnetStreamDecoder{decoder: charmap.CodePage437.NewDecoder()}
+	first = decoder.Decode([]byte{TelcmdIAC, TelcmdSB, TeloptTTYPE, TelnetIs, 'X', TelcmdIAC})
+	second = decoder.Decode([]byte{TelcmdSE, 0x82})
+	second = append(second, decoder.Flush()...)
+
+	want := make([]byte, 0, 9)
+	want = append(want, TelcmdIAC, TelcmdSB, TeloptTTYPE, TelnetIs, 'X', TelcmdIAC, TelcmdSE)
+	want = append(want, "é"...)
+
+	got := make([]byte, 0, len(first)+len(second))
+	got = append(got, first...)
+	got = append(got, second...)
+
+	if !bytes.Equal(got, want) {
+		t.Fatalf("fragmented subnegotiation = %v, want %v", got, want)
+	}
+
+	decoder = &telnetStreamDecoder{decoder: charmap.CodePage437.NewDecoder()}
+	if got := decoder.Decode([]byte{TelcmdIAC}); len(got) != 0 {
+		t.Fatalf("trailing IAC was emitted before its next byte: %v", got)
+	}
+
+	if got := decoder.Flush(); !bytes.Equal(got, []byte{TelcmdIAC}) {
+		t.Fatalf("Flush() = %v, want one literal IAC", got)
+	}
+}
+
+///////////////////////////////////////////////////////////////////////////////////////////////////
+
+func TestTerminalTypeSanitizationAndEscaping( //nolint:paralleltest,tparallel,nolintlint
+	t *testing.T,
+) {
+	originalNoSanitize := noSanitize
+	defer func() { noSanitize = originalNoSanitize }()
+
+	input := "x\r\n\xff"
+
+	noSanitize = false
+
+	if got, want := sanitizeTerminalType(input), "x???"; got != want {
+		t.Fatalf("sanitized terminal type = %q, want %q", got, want)
+	}
+
+	noSanitize = true
+
+	if got := sanitizeTerminalType(input); got != input {
+		t.Fatalf("--no-sanitize terminal type = %q, want original %q", got, input)
+	}
+
+	if got, want := sanitizeForLog("x\r\né"), "x??é"; got != want {
+		t.Fatalf("log sanitization with --no-sanitize = %q, want %q", got, want)
+	}
+
+	if got, want := sanitizeForLog("x\r\n\xff"), "x??\xff"; got != want {
+		t.Fatalf("--no-sanitize did not preserve non-control terminal bytes: %q, want %q",
+			got, want)
+	}
+
+	got := encodeTelnetSubnegotiation(
+		TeloptTTYPE, TelnetIs,
+		[]byte{'A', TelcmdIAC, 'B'},
+	)
+
+	want := []byte{
+		TelcmdIAC, TelcmdSB, TeloptTTYPE, TelnetIs,
+		'A', TelcmdIAC, TelcmdIAC, 'B',
+		TelcmdIAC, TelcmdSE,
+	}
+
+	if !bytes.Equal(got, want) {
+		t.Fatalf("encoded TTYPE = %v, want %v", got, want)
+	}
+}
+
+///////////////////////////////////////////////////////////////////////////////////////////////////
+
+type testSSHChannel struct {
+	reader     io.Reader
+	stderr     bytes.Buffer
+	closeCount atomic.Uint64
+}
+
+///////////////////////////////////////////////////////////////////////////////////////////////////
+
+func (channel *testSSHChannel) Read(p []byte) (int, error) {
+	n, err := channel.reader.Read(p)
+	if err != nil {
+		return n, fmt.Errorf("read test SSH channel: %w", err)
+	}
+
+	return n, nil
+}
+
+///////////////////////////////////////////////////////////////////////////////////////////////////
+
+func (channel *testSSHChannel) Write(p []byte) (int, error) {
+	return len(p), nil
+}
+
+///////////////////////////////////////////////////////////////////////////////////////////////////
+
+func (channel *testSSHChannel) Close() error {
+	channel.closeCount.Add(1)
+
+	return nil
+}
+
+///////////////////////////////////////////////////////////////////////////////////////////////////
+
+func (channel *testSSHChannel) CloseWrite() error {
+	return nil
+}
+
+///////////////////////////////////////////////////////////////////////////////////////////////////
+
+func (channel *testSSHChannel) SendRequest(string, bool, []byte) (bool, error) {
+	return false, nil
+}
+
+///////////////////////////////////////////////////////////////////////////////////////////////////
+
+func (channel *testSSHChannel) Stderr() io.ReadWriter {
+	return &channel.stderr
+}
+
+///////////////////////////////////////////////////////////////////////////////////////////////////
+
+func TestWatchMonitorInputSignalsDisconnect( //nolint:paralleltest,tparallel,nolintlint
+	t *testing.T,
+) {
+	tests := []struct {
+		name  string
+		input string
+	}{
+		{name: "Ctrl-]", input: "\x1d"},
+		{name: "channel EOF", input: "ordinary input"},
+	}
+
+	for _, tt := range tests { //nolint:paralleltest,tparallel,nolintlint
+		t.Run(tt.name, func(t *testing.T) {
+			channel := &testSSHChannel{reader: strings.NewReader(tt.input)}
+			done := watchMonitorInput(channel, "test")
+
+			select {
+			case <-done:
+			case <-time.After(time.Second):
+				t.Fatal("monitor input reader did not terminate")
+			}
+
+			if got := channel.closeCount.Load(); got != 0 {
+				t.Fatalf("monitor input reader closed the channel %d times", got)
+			}
+		})
+	}
+}
+
+///////////////////////////////////////////////////////////////////////////////////////////////////
+
+func TestDialDestHonorsContextAndConnects(t *testing.T) { //nolint:paralleltest,tparallel,nolintlint
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+
+	conn, err := dialDest(ctx, "127.0.0.1:1", time.Second)
+	if conn != nil || !errors.Is(err, context.Canceled) {
+		t.Fatalf("dial with canceled context = (%v, %v), want (nil, context.Canceled)", conn, err)
+	}
+
+	expiredCtx, expiredCancel := context.WithDeadline(
+		context.Background(), time.Now().Add(-time.Second),
+	)
+	defer expiredCancel()
+
+	conn, err = dialDest(expiredCtx, "127.0.0.1:1", time.Second)
+	if conn != nil || !errors.Is(err, context.DeadlineExceeded) {
+		t.Fatalf("dial with expired context = (%v, %v), want (nil, context.DeadlineExceeded)",
+			conn, err)
+	}
+
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatalf("listen TCP: %v", err)
+	}
+	defer func() { _ = listener.Close() }()
+
+	accepted := make(chan struct{})
+
+	go func() {
+		remote, acceptErr := listener.Accept()
+		if acceptErr == nil {
+			_ = remote.Close()
+		}
+
+		close(accepted)
+	}()
+
+	conn, err = dialDest(context.Background(), listenerAddr(t, listener), time.Second)
+	if err != nil {
+		t.Fatalf("dial local TCP listener: %v", err)
+	}
+
+	_ = conn.Close()
+
+	select {
+	case <-accepted:
+	case <-time.After(time.Second):
+		t.Fatal("TCP listener did not accept the dial")
+	}
+
+	if runtime.GOOS != "windows" && runtime.GOOS != "plan9" {
+		socketPath := filepath.Join(t.TempDir(), "proxy-test.sock")
+
+		unixListener, listenErr := net.Listen("unix", socketPath)
+		if listenErr != nil {
+			t.Fatalf("listen UNIX socket: %v", listenErr)
+		}
+
+		defer func() { _ = unixListener.Close() }()
+
+		unixAccepted := make(chan struct{})
+
+		go func() {
+			remote, acceptErr := unixListener.Accept()
+			if acceptErr == nil {
+				_ = remote.Close()
+			}
+
+			close(unixAccepted)
+		}()
+
+		unixConn, dialErr := dialDest(context.Background(), socketPath, time.Second)
+		if dialErr != nil {
+			t.Fatalf("dial local UNIX socket: %v", dialErr)
+		}
+
+		_ = unixConn.Close()
+
+		select {
+		case <-unixAccepted:
+		case <-time.After(time.Second):
+			t.Fatal("UNIX listener did not accept the dial")
+		}
+	}
+
+	noDeadlineListener, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatalf("listen for no-deadline TCP dial: %v", err)
+	}
+	defer func() { _ = noDeadlineListener.Close() }()
+
+	noDeadlineAccepted := make(chan struct{})
+
+	go func() {
+		remote, acceptErr := noDeadlineListener.Accept()
+		if acceptErr == nil {
+			_ = remote.Close()
+		}
+
+		close(noDeadlineAccepted)
+	}()
+
+	noDeadlineConn, err := dialDest(context.Background(), listenerAddr(t, noDeadlineListener), 0)
+	if err != nil {
+		t.Fatalf("dial with disabled deadline: %v", err)
+	}
+
+	_ = noDeadlineConn.Close()
+
+	select {
+	case <-noDeadlineAccepted:
+	case <-time.After(time.Second):
+		t.Fatal("no-deadline TCP listener did not accept the dial")
+	}
+
+	canceledNoDeadlineCtx, canceledNoDeadline := context.WithCancel(context.Background())
+	canceledNoDeadline()
+
+	conn, err = dialDest(canceledNoDeadlineCtx, "127.0.0.1:1", 0)
+	if conn != nil || !errors.Is(err, context.Canceled) {
+		t.Fatalf(
+			"dial with canceled no-deadline context = (%v, %v), want (nil, context.Canceled)",
+			conn, err,
+		)
+	}
+
+	conn, err = dialDest(context.Background(), "127.0.0.1:1", -time.Nanosecond)
+	if conn != nil || !errors.Is(err, context.DeadlineExceeded) {
+		t.Fatalf(
+			"dial with expired connection budget = (%v, %v), want (nil, context.DeadlineExceeded)",
+			conn, err,
+		)
+	}
+}
+
+///////////////////////////////////////////////////////////////////////////////////////////////////
+
+func waitForConnectionMapCount(t *testing.T, want int) {
+	t.Helper()
+
+	deadline := time.Now().Add(time.Second)
+
+	for {
+		connectionsMutex.Lock()
+		got := len(connections)
+		connectionsMutex.Unlock()
+
+		if got == want {
+			return
+		}
+
+		if time.Now().After(deadline) {
+			t.Fatalf("connection map count = %d, want %d", got, want)
+		}
+
+		time.Sleep(time.Millisecond)
+	}
+}
+
+///////////////////////////////////////////////////////////////////////////////////////////////////
+
+func TestHandleConnClosesTransportAfterSessionHandlerReturns( //nolint:paralleltest,tparallel,nolintlint
+	t *testing.T,
+) {
+	defer goleak.VerifyNone(t)
+
+	originalNoLog := noLog
+	originalNoBanner := noBanner
+	originalTelnetHostPort := telnetHostPort
+	originalAltHosts := altHosts
+	originalTimeMax := timeMax
+	originalTimeDefMax := timeDefMax
+	originalBackendDialTimeout := backendDialTimeout
+	originalGraceful := gracefulShutdownMode.Load()
+	originalDeny := denyNewConnectionsMode.Load()
+	originalLogOutput := log.Writer()
+
+	connectionsMutex.Lock()
+	originalConnections := connections
+	originalShareableConnections := shareableConnections
+	connections = make(map[string]*Connection)
+	shareableConnections = make(map[string]*Connection)
+	connectionsMutex.Unlock()
+
+	networksMutex.Lock()
+	originalBlacklist := blacklistedNetworks
+	originalWhitelist := whitelistedNetworks
+	blacklistedNetworks = nil
+	whitelistedNetworks = nil
+	networksMutex.Unlock()
+
+	originalInFlight := connectionsInFlight.Load()
+	connectionsInFlight.Store(0)
+
+	defer func() {
+		noLog = originalNoLog
+		noBanner = originalNoBanner
+		telnetHostPort = originalTelnetHostPort
+		altHosts = originalAltHosts
+		timeMax = originalTimeMax
+		timeDefMax = originalTimeDefMax
+		backendDialTimeout = originalBackendDialTimeout
+
+		gracefulShutdownMode.Store(originalGraceful)
+		denyNewConnectionsMode.Store(originalDeny)
+		log.SetOutput(originalLogOutput)
+
+		connectionsMutex.Lock()
+		connections = originalConnections
+		shareableConnections = originalShareableConnections
+		connectionsMutex.Unlock()
+
+		networksMutex.Lock()
+		blacklistedNetworks = originalBlacklist
+		whitelistedNetworks = originalWhitelist
+		networksMutex.Unlock()
+
+		connectionsInFlight.Store(originalInFlight)
+	}()
+
+	log.SetOutput(io.Discard)
+
+	noLog = true
+	noBanner = true
+	altHosts = map[string]string{"proxy-test": "invalid-target"} //nolint:goconst,nolintlint
+	timeMax = 0
+	timeDefMax = 0
+
+	gracefulShutdownMode.Store(false)
+	denyNewConnectionsMode.Store(false)
+
+	telnetHostPort = "127.0.0.1:23" //nolint:goconst,nolintlint
+
+	_, privateKey, err := ed25519.GenerateKey(cryptorand.Reader)
+	if err != nil {
+		t.Fatalf("generate SSH host key: %v", err)
+	}
+
+	signer, err := ssh.NewSignerFromKey(privateKey)
+	if err != nil {
+		t.Fatalf("create SSH host signer: %v", err)
+	}
+
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatalf("listen SSH test socket: %v", err)
+	}
+	defer func() { _ = listener.Close() }()
+
+	clientRaw, err := net.Dial("tcp", listenerAddr(t, listener))
+	if err != nil {
+		t.Fatalf("connect SSH test socket: %v", err)
+	}
+
+	serverRaw, err := listener.Accept()
+	if err != nil {
+		_ = clientRaw.Close()
+
+		t.Fatalf("accept SSH test socket: %v", err)
+	}
+
+	if !reserveConnectionSlot(&connectionsInFlight, 0) {
+		t.Fatal("unlimited connection reservation failed")
+	}
+
+	handlerDone := make(chan struct{})
+	go func() {
+		defer close(handlerDone)
+
+		handleConn(serverRaw, signer, signer, signer)
+	}()
+
+	defer func() {
+		_ = clientRaw.Close()
+		_ = serverRaw.Close()
+
+		select {
+		case <-handlerDone:
+		case <-time.After(5 * time.Second):
+			t.Error("handleConn did not exit during test cleanup")
+		}
+	}()
+
+	clientConfig := &ssh.ClientConfig{
+		User:            "proxy-test",
+		Auth:            []ssh.AuthMethod{ssh.Password("not-used-by-proxy")},
+		HostKeyCallback: func(string, net.Addr, ssh.PublicKey) error { return nil },
+		Timeout:         5 * time.Second,
+	}
+
+	clientConn, channels, requests, err := ssh.NewClientConn(clientRaw,
+		listenerAddr(t, listener), clientConfig)
+	if err != nil {
+		_ = clientRaw.Close()
+
+		t.Fatalf("SSH client handshake: %v", err)
+	}
+
+	client := ssh.NewClient(clientConn, channels, requests)
+
+	defer func() { _ = client.Close() }()
+
+	waitForConnectionMapCount(t, 1)
+
+	channel, channelRequests, err := client.OpenChannel("session", nil)
+	if err != nil {
+		t.Fatalf("open SSH session channel: %v", err)
+	}
+
+	go ssh.DiscardRequests(channelRequests)
+
+	_, err = channel.SendRequest("shell", true, nil)
+	if err != nil {
+		t.Fatalf("request SSH shell: %v", err)
+	}
+
+	select {
+	case <-handlerDone:
+	case <-time.After(5 * time.Second):
+		t.Fatal("handleConn did not close after its session handler returned")
+	}
+
+	if got := connectionsInFlight.Load(); got != 0 {
+		t.Fatalf("connectionsInFlight = %d after teardown, want 0", got)
+	}
+
+	connectionsMutex.Lock()
+	activeConnections := len(connections)
+	shareableCount := len(shareableConnections)
+	connectionsMutex.Unlock()
+
+	if activeConnections != 0 || shareableCount != 0 {
+		t.Fatalf("connection maps not cleaned: connections=%d shareable=%d",
+			activeConnections, shareableCount)
+	}
+}
+
+///////////////////////////////////////////////////////////////////////////////////////////////////
+
+func TestHandleConnTimesOutWaitingForFirstSessionChannel( //nolint:paralleltest,tparallel,nolintlint
+	t *testing.T,
+) {
+	defer goleak.VerifyNone(t)
+
+	originalNoLog := noLog
+	originalNoBanner := noBanner
+	originalTelnetHostPort := telnetHostPort
+	originalAltHosts := altHosts
+	originalTimeMax := timeMax
+	originalTimeDefMax := timeDefMax
+	originalGraceful := gracefulShutdownMode.Load()
+	originalDeny := denyNewConnectionsMode.Load()
+	originalLogOutput := log.Writer()
+
+	connectionsMutex.Lock()
+	originalConnections := connections
+	originalShareableConnections := shareableConnections
+	connections = make(map[string]*Connection)
+	shareableConnections = make(map[string]*Connection)
+	connectionsMutex.Unlock()
+
+	networksMutex.Lock()
+	originalBlacklist := blacklistedNetworks
+	originalWhitelist := whitelistedNetworks
+	blacklistedNetworks = nil
+	whitelistedNetworks = nil
+	networksMutex.Unlock()
+
+	originalInFlight := connectionsInFlight.Load()
+	connectionsInFlight.Store(0)
+
+	defer func() {
+		noLog = originalNoLog
+		noBanner = originalNoBanner
+		telnetHostPort = originalTelnetHostPort
+		altHosts = originalAltHosts
+		timeMax = originalTimeMax
+		timeDefMax = originalTimeDefMax
+
+		gracefulShutdownMode.Store(originalGraceful)
+		denyNewConnectionsMode.Store(originalDeny)
+		log.SetOutput(originalLogOutput)
+
+		connectionsMutex.Lock()
+		connections = originalConnections
+		shareableConnections = originalShareableConnections
+		connectionsMutex.Unlock()
+
+		networksMutex.Lock()
+		blacklistedNetworks = originalBlacklist
+		whitelistedNetworks = originalWhitelist
+		networksMutex.Unlock()
+
+		connectionsInFlight.Store(originalInFlight)
+	}()
+
+	log.SetOutput(io.Discard)
+
+	noLog = true
+	noBanner = true
+	altHosts = make(map[string]string)
+	timeMax = 3 * time.Second
+	timeDefMax = 0
+
+	gracefulShutdownMode.Store(false)
+	denyNewConnectionsMode.Store(false)
+
+	telnetHostPort = "127.0.0.1:23"
+
+	_, privateKey, err := ed25519.GenerateKey(cryptorand.Reader)
+	if err != nil {
+		t.Fatalf("generate SSH host key: %v", err)
+	}
+
+	signer, err := ssh.NewSignerFromKey(privateKey)
+	if err != nil {
+		t.Fatalf("create SSH host signer: %v", err)
+	}
+
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatalf("listen SSH test socket: %v", err)
+	}
+	defer func() { _ = listener.Close() }()
+
+	clientRaw, err := net.Dial("tcp", listenerAddr(t, listener))
+	if err != nil {
+		t.Fatalf("connect SSH test socket: %v", err)
+	}
+
+	serverRaw, err := listener.Accept()
+	if err != nil {
+		t.Fatalf("accept SSH test socket: %v", err)
+	}
+
+	if !reserveConnectionSlot(&connectionsInFlight, 0) {
+		t.Fatal("unlimited connection reservation failed")
+	}
+
+	handlerDone := make(chan struct{})
+	go func() {
+		defer close(handlerDone)
+
+		handleConn(serverRaw, signer, signer, signer)
+	}()
+
+	defer func() {
+		_ = clientRaw.Close()
+		_ = serverRaw.Close()
+
+		select {
+		case <-handlerDone:
+		case <-time.After(5 * time.Second):
+			t.Error("handleConn did not exit during test cleanup")
+		}
+	}()
+
+	clientConfig := &ssh.ClientConfig{
+		User:            "proxy-test",
+		Auth:            []ssh.AuthMethod{ssh.Password("not-used-by-proxy")},
+		HostKeyCallback: func(string, net.Addr, ssh.PublicKey) error { return nil },
+		Timeout:         5 * time.Second,
+	}
+
+	clientConn, channels, requests, err := ssh.NewClientConn(clientRaw,
+		listenerAddr(t, listener), clientConfig)
+	if err != nil {
+		t.Fatalf("SSH client handshake: %v", err)
+	}
+
+	client := ssh.NewClient(clientConn, channels, requests)
+	defer func() { _ = client.Close() }()
+
+	select {
+	case <-handlerDone:
+	case <-time.After(5 * time.Second):
+		t.Fatal("handleConn did not close after the first-session-channel timeout")
+	}
+
+	if got := connectionsInFlight.Load(); got != 0 {
+		t.Fatalf("connectionsInFlight = %d after timeout teardown, want 0", got)
+	}
+
+	connectionsMutex.Lock()
+	activeConnections := len(connections)
+	shareableCount := len(shareableConnections)
+	connectionsMutex.Unlock()
+
+	if activeConnections != 0 || shareableCount != 0 {
+		t.Fatalf("connection maps not cleaned after timeout: connections=%d shareable=%d",
+			activeConnections, shareableCount)
+	}
+}
+
+///////////////////////////////////////////////////////////////////////////////////////////////////
+
+func TestHandleConnCleansUpDisconnectedMonitorSession( //nolint:paralleltest,tparallel,nolintlint
+	t *testing.T,
+) {
+	defer goleak.VerifyNone(t)
+
+	originalNoLog := noLog
+	originalNoBanner := noBanner
+	originalTelnetHostPort := telnetHostPort
+	originalAltHosts := altHosts
+	originalTimeMax := timeMax
+	originalTimeDefMax := timeDefMax
+	originalGraceful := gracefulShutdownMode.Load()
+	originalDeny := denyNewConnectionsMode.Load()
+	originalLogOutput := log.Writer()
+
+	monitoredCtx, monitoredCancel := context.WithCancel(context.Background())
+
+	connectionsMutex.Lock()
+	originalConnections := connections
+	originalShareableConnections := shareableConnections
+	connections = make(map[string]*Connection)
+	shareableConnections = map[string]*Connection{
+		"proxy-monitor": {
+			ID:        "monitored-session",
+			cancelCtx: monitoredCtx,
+		},
+	}
+	connectionsMutex.Unlock()
+
+	networksMutex.Lock()
+	originalBlacklist := blacklistedNetworks
+	originalWhitelist := whitelistedNetworks
+	blacklistedNetworks = nil
+	whitelistedNetworks = nil
+	networksMutex.Unlock()
+
+	originalInFlight := connectionsInFlight.Load()
+	connectionsInFlight.Store(0)
+
+	defer func() {
+		monitoredCancel()
+
+		noLog = originalNoLog
+		noBanner = originalNoBanner
+		telnetHostPort = originalTelnetHostPort
+		altHosts = originalAltHosts
+		timeMax = originalTimeMax
+		timeDefMax = originalTimeDefMax
+
+		gracefulShutdownMode.Store(originalGraceful)
+		denyNewConnectionsMode.Store(originalDeny)
+		log.SetOutput(originalLogOutput)
+
+		connectionsMutex.Lock()
+		connections = originalConnections
+		shareableConnections = originalShareableConnections
+		connectionsMutex.Unlock()
+
+		networksMutex.Lock()
+		blacklistedNetworks = originalBlacklist
+		whitelistedNetworks = originalWhitelist
+		networksMutex.Unlock()
+
+		connectionsInFlight.Store(originalInFlight)
+	}()
+
+	log.SetOutput(io.Discard)
+
+	noLog = true
+	noBanner = true
+	altHosts = make(map[string]string)
+	timeMax = 0
+	timeDefMax = 0
+
+	gracefulShutdownMode.Store(false)
+	denyNewConnectionsMode.Store(false)
+
+	telnetHostPort = "127.0.0.1:23"
+
+	_, privateKey, err := ed25519.GenerateKey(cryptorand.Reader)
+	if err != nil {
+		t.Fatalf("generate SSH host key: %v", err)
+	}
+
+	signer, err := ssh.NewSignerFromKey(privateKey)
+	if err != nil {
+		t.Fatalf("create SSH host signer: %v", err)
+	}
+
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatalf("listen SSH test socket: %v", err)
+	}
+	defer func() { _ = listener.Close() }()
+
+	clientRaw, err := net.Dial("tcp", listenerAddr(t, listener))
+	if err != nil {
+		t.Fatalf("connect SSH test socket: %v", err)
+	}
+
+	serverRaw, err := listener.Accept()
+	if err != nil {
+		_ = clientRaw.Close()
+
+		t.Fatalf("accept SSH test socket: %v", err)
+	}
+
+	if !reserveConnectionSlot(&connectionsInFlight, 0) {
+		t.Fatal("unlimited connection reservation failed")
+	}
+
+	handlerDone := make(chan struct{})
+	go func() {
+		defer close(handlerDone)
+
+		handleConn(serverRaw, signer, signer, signer)
+	}()
+
+	defer func() {
+		_ = clientRaw.Close()
+		_ = serverRaw.Close()
+
+		select {
+		case <-handlerDone:
+		case <-time.After(5 * time.Second):
+			t.Error("handleConn did not exit during monitor test cleanup")
+		}
+	}()
+
+	clientConfig := &ssh.ClientConfig{
+		User:            "proxy-monitor",
+		Auth:            []ssh.AuthMethod{ssh.Password("not-used-by-proxy")},
+		HostKeyCallback: func(string, net.Addr, ssh.PublicKey) error { return nil },
+		Timeout:         5 * time.Second,
+	}
+
+	clientConn, channels, requests, err := ssh.NewClientConn(clientRaw,
+		listenerAddr(t, listener), clientConfig)
+	if err != nil {
+		t.Fatalf("SSH client handshake: %v", err)
+	}
+
+	client := ssh.NewClient(clientConn, channels, requests)
+	defer func() { _ = client.Close() }()
+
+	waitForConnectionMapCount(t, 1)
+
+	channel, channelRequests, err := client.OpenChannel("session", nil)
+	if err != nil {
+		t.Fatalf("open monitor SSH session channel: %v", err)
+	}
+
+	go ssh.DiscardRequests(channelRequests)
+
+	_, err = channel.SendRequest("shell", true, nil)
+	if err != nil {
+		t.Fatalf("request monitor SSH shell: %v", err)
+	}
+
+	err = channel.Close()
+	if err != nil {
+		t.Fatalf("close monitor SSH channel: %v", err)
+	}
+
+	select {
+	case <-handlerDone:
+	case <-time.After(5 * time.Second):
+		t.Fatal("handleConn did not clean up after monitor channel EOF")
+	}
+
+	if got := connectionsInFlight.Load(); got != 0 {
+		t.Fatalf("connectionsInFlight = %d after monitor teardown, want 0", got)
+	}
+
+	connectionsMutex.Lock()
+	activeConnections := len(connections)
+	remainingShareable := shareableConnections["proxy-monitor"]
+	connectionsMutex.Unlock()
+
+	if activeConnections != 0 {
+		t.Fatalf("connection map contains %d entries after monitor teardown, want 0",
+			activeConnections)
+	}
+
+	if remainingShareable == nil || remainingShareable.ID != "monitored-session" {
+		t.Fatal("monitor teardown removed or replaced the monitored target's shareable entry")
+	}
+}
+
+///////////////////////////////////////////////////////////////////////////////////////////////////
+
+func listenerAddr(t *testing.T, listener net.Listener) string {
+	t.Helper()
+
+	addr := listener.Addr()
+	if addr == nil {
+		t.Fatal("listener returned nil address")
+	}
+
+	return addr.String()
+}
+
+///////////////////////////////////////////////////////////////////////////////////////////////////
+
+func osWriteFile(path string, data []byte) error {
+	err := os.WriteFile(path, data, 0o600)
+	if err != nil {
+		return fmt.Errorf("write %s: %w", path, err)
+	}
+
+	return nil
+}
+
+///////////////////////////////////////////////////////////////////////////////////////////////////
+
+func TestMonitorChannelsForTargetSkipsUninitializedChannel( //nolint:paralleltest,tparallel,nolintlint
+	t *testing.T,
+) {
+	target := &Connection{ID: "target"}
+	monitor := &Connection{monitoredConnection: target}
+	monitor.monitoring.Store(true)
+
+	got := monitorChannelsForTargetLocked(map[string]*Connection{
+		"monitor": monitor,
+		"nil":     nil,
+	}, target.ID)
+
+	if len(got) != 0 {
+		t.Fatalf("monitor channels = %d, want 0 before the session channel is initialized",
+			len(got))
+	}
+}
+
+///////////////////////////////////////////////////////////////////////////////////////////////////
+// Local Variables:
+// mode: go
+// tab-width: 4
+// fill-column: 100
+// eval: (setq-local display-fill-column-indicator-column 100)
+// eval: (display-fill-column-indicator-mode 1)
+// End:
+///////////////////////////////////////////////////////////////////////////////////////////////////
+// vim: set ft=go noexpandtab tabstop=4 cc=100 :
+///////////////////////////////////////////////////////////////////////////////////////////////////
