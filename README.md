@@ -125,7 +125,7 @@ A recent version of [Go](https://go.dev/) 🐹 is required to build
   arguments:
 
 ```plaintext
-DPS8M Proxy v1.2.21-dev (2026-Dec-01 gacd315a) [linux/amd64]
+DPS8M Proxy v1.2.21-dev (2026-Dec-01 gb2dc045) [linux/amd64]
 
 Usage for proxy:
 
@@ -345,7 +345,7 @@ are, hopefully, documented here:
   name and version of the Go toolchain used to build the software:
 
 ```plaintext
-DPS8M Proxy v1.2.21-dev (2026-Dec-01 gacd315a) [linux/amd64]
+DPS8M Proxy v1.2.21-dev (2026-Dec-01 gb2dc045) [linux/amd64]
 
 +===========================+=================================+
 | Component                 | Version                         |
@@ -693,7 +693,7 @@ predecessor (code statistics 📈 provided by
 <th>0</th>
 <th>553</th>
 <th>0</th>
-<th>31986</th>
+<th>32001</th>
 <th>540</th>
 </tr><tr>
 <th>Systemd</th>
@@ -724,7 +724,7 @@ predecessor (code statistics 📈 provided by
 <th>1254</th>
 <th>10829</th>
 <th>2473</th>
-<th>399783</th>
+<th>399798</th>
 <th>6903</th>
 </tr></tfoot></table>
 
@@ -885,5 +885,5 @@ eval: (setq-local display-fill-column-indicator-column 72)
 eval: (display-fill-column-indicator-mode 1)
 End:
 -->
-<!-- vim: set ft=markdown expandtab cc=72 : -->
+<!-- vim: set ft=markdown expandtab cc=72 conceallevel=0 : -->
 <!-- EOF -->
