@@ -35,7 +35,7 @@ require (
 
 // Indirect dependencies
 require (
-	github.com/gorilla/websocket v1.5.4-0.20240701034025-d67f41855da4 // indirect
+	github.com/gorilla/websocket v1.5.4-0.20250319132907-e064f32e3674 // indirect
 	github.com/miekg/dns v1.1.73 // indirect
 	golang.org/x/net v0.63.0 // indirect
 	golang.org/x/tools v0.53.0 // indirect

@@ -34,7 +34,7 @@
   * Updated [`ulikunitz/xz`](https://github.com/ulikunitz/xz)
     from `v0.5.17` to `v0.5.18`.
   * Updated [`gorilla/websocket`](https://github.com/gorilla/websocket)
-    from `v1.5.3` to `v1.5.4-0.20240701034025-d67f41855da4`.
+    from `v1.5.3` to `v1.5.4-0.20250319132907-e064f32e3674`.
 * Testing Improvements
   * Added some regression tests covering access-control initialization
     and reload failures, connection limits and lifecycle management,
