@@ -34,11 +34,13 @@ type mdnsInterfaceAddressSet struct {
 ///////////////////////////////////////////////////////////////////////////////////////////////////
 
 func normalizedMDNSIP(ip net.IP) net.IP {
-	if ipv4 := ip.To4(); ipv4 != nil {
+	ipv4 := ip.To4()
+	if ipv4 != nil {
 		return append(net.IP(nil), ipv4...)
 	}
 
-	if ipv6 := ip.To16(); ipv6 != nil {
+	ipv6 := ip.To16()
+	if ipv6 != nil {
 		return append(net.IP(nil), ipv6...)
 	}
 

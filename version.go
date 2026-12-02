@@ -72,57 +72,55 @@ func printVersion(short bool) {
 		versionString += " " + v
 	}
 
-	if strings.Contains(versionString, " (") {
-		goto skipVCS
-	}
+	if !strings.Contains(versionString, " (") {
+		info, ok := readBuildInfo()
+		if ok {
+			var date, commit string
 
-	if info, ok := readBuildInfo(); ok {
-		var date, commit string
+			var modified bool
 
-		var modified bool
+			const (
+				vcsTime     = "vcs.time"
+				vcsRevision = "vcs.revision"
+				vcsModified = "vcs.modified"
+			)
 
-		const (
-			vcsTime     = "vcs.time"
-			vcsRevision = "vcs.revision"
-			vcsModified = "vcs.modified"
-		)
+			for _, setting := range info.Settings {
+				switch setting.Key {
+				case vcsTime:
+					date = setting.Value
 
-		for _, setting := range info.Settings {
-			switch setting.Key {
-			case vcsTime:
-				date = setting.Value
+				case vcsRevision:
+					commit = setting.Value
 
-			case vcsRevision:
-				commit = setting.Value
+				case vcsModified:
+					modified = (setting.Value == "true")
+				}
+			}
 
-			case vcsModified:
-				modified = (setting.Value == "true")
+			t, err := time.Parse(time.RFC3339, date)
+			if err != nil {
+				t = time.Now()
+			}
+
+			tdate := t.Format("2006-Jan-02")
+
+			if commit != "" && isGitSHA(commit) {
+				commit = commit[:7]
+			}
+
+			if date != "" && commit != "" {
+				if modified {
+					versionString += fmt.Sprintf(" (%s g%s+)",
+						tdate, commit)
+				} else {
+					versionString += fmt.Sprintf(" (%s g%s)",
+						tdate, commit)
+				}
 			}
 		}
-
-		t, err := time.Parse(time.RFC3339, date)
-		if err != nil {
-			t = time.Now()
-		}
-
-		tdate := t.Format("2006-Jan-02")
-
-		if commit != "" && isGitSHA(commit) {
-			commit = commit[:7]
-		}
-
-		if date != "" && commit != "" {
-			if modified {
-				versionString += fmt.Sprintf(" (%s g%s+)",
-					tdate, commit)
-			} else {
-				versionString += fmt.Sprintf(" (%s g%s)",
-					tdate, commit)
-			}
-		}
 	}
 
-skipVCS:
 	versionString += fmt.Sprintf(" [%s/%s]",
 		runtime.GOOS, runtime.GOARCH)
 
@@ -156,7 +154,8 @@ func printVersionTable() {
 		v := getMainModuleVersion()
 
 		if strings.TrimSpace(versionText) != "" {
-			if i := strings.Index(v, " ("); i != -1 {
+			i := strings.Index(v, " (")
+			if i != -1 {
 				v = v[:i]
 			}
 		}
@@ -350,7 +349,8 @@ func getMainModuleVersion() string {
 		return ""
 	}
 
-	if sv := sanitizeVersion(v); sv != v {
+	sv := sanitizeVersion(v)
+	if sv != v {
 		return sv
 	}
 
@@ -363,14 +363,18 @@ func getMainModuleVersion() string {
 	}
 
 	clean := v
-	if i := strings.IndexAny(v, " +*"); i != -1 {
+
+	i := strings.IndexAny(v, " +*")
+	if i != -1 {
 		clean = v[:i]
 	}
 
 	isDev := strings.Contains(clean, "-")
 
 	base := clean
-	if before, _, ok := strings.Cut(clean, "-"); ok {
+
+	before, _, ok := strings.Cut(clean, "-")
+	if ok {
 		base = before
 	}
 

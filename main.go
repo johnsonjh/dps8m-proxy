@@ -465,7 +465,8 @@ func atomicToggleBool(b *atomic.Bool) bool {
 ///////////////////////////////////////////////////////////////////////////////////////////////////
 
 func recoverGoroutine(label string) {
-	if r := recover(); r != nil {
+	r := recover()
+	if r != nil {
 		log.Printf("%sRecovered from panic in: %s: %v\n%s",
 			alertPrefix(), label, r, debug.Stack())
 	}
@@ -2983,7 +2984,8 @@ func listConnections(truncate bool) {
 
 			var targetPort int
 
-			if t := conn.target.Load(); t != nil {
+			t := conn.target.Load()
+			if t != nil {
 				targetHost = t.host
 				targetPort = int(t.port)
 			}
@@ -4262,11 +4264,13 @@ func handleConn(rawConn net.Conn, edSigner, rsaSigner, ecdsaSigner ssh.Signer) {
 
 		connectionsMutex.Lock()
 
-		if current, ok := connections[sid]; ok && current == conn {
+		current, ok := connections[sid]
+		if ok && current == conn {
 			delete(connections, sid)
 		}
 
-		if current, ok := shareableConnections[conn.shareableUsername]; ok && current == conn {
+		current, ok = shareableConnections[conn.shareableUsername]
+		if ok && current == conn {
 			delete(shareableConnections, conn.shareableUsername)
 		}
 
@@ -5421,7 +5425,9 @@ func handleSession(ctx context.Context, conn *Connection, channel ssh.Channel,
 	negotiateTelnet(telnetReader, remote, channel, logwriter, conn)
 
 	var width, height uint32
-	if sz := conn.initialWindow.Load(); sz != nil {
+
+	sz := conn.initialWindow.Load()
+	if sz != nil {
 		width = sz.width
 		height = sz.height
 	}
@@ -5581,28 +5587,30 @@ func handleSession(ctx context.Context, conn *Connection, channel ssh.Channel,
 
 							escSequence = nil
 							escTimer = nil
-						} else if _,
-							isPrefix := emacsKeymapPrefixes[string(escSequence)]; isPrefix {
-							escTimer = time.After(50 * time.Millisecond)
 						} else {
-							m, err := telnetWrite(conn, escapeIACOutbound(escSequence))
-							if err != nil {
-								log.Printf("%sError writing to remote for %s: %v",
-									warnPrefix(), conn.ID, err)
+							_, isPrefix := emacsKeymapPrefixes[string(escSequence)]
+							if isPrefix {
+								escTimer = time.After(50 * time.Millisecond)
+							} else {
+								m, err := telnetWrite(conn, escapeIACOutbound(escSequence))
+								if err != nil {
+									log.Printf("%sError writing to remote for %s: %v",
+										warnPrefix(), conn.ID, err)
+								}
+
+								telnetOut.Add(uint64(m)) //nolint:gosec,nolintlint
+
+								trafficOutTotal.Add(uint64(m)) //nolint:gosec,nolintlint
+
+								_, err = logwriter.Write(escSequence)
+								if err != nil {
+									log.Printf("%sError writing to log for %s: %v",
+										warnPrefix(), conn.ID, err)
+								}
+
+								escSequence = nil
+								escTimer = nil
 							}
-
-							telnetOut.Add(uint64(m)) //nolint:gosec,nolintlint
-
-							trafficOutTotal.Add(uint64(m)) //nolint:gosec,nolintlint
-
-							_, err = logwriter.Write(escSequence)
-							if err != nil {
-								log.Printf("%sError writing to log for %s: %v",
-									warnPrefix(), conn.ID, err)
-							}
-
-							escSequence = nil
-							escTimer = nil
 						}
 					} else {
 						m, err := telnetWrite(conn, escapeIACOutbound(escSequence))
@@ -5978,7 +5986,8 @@ func sendBanner(sshConn *ssh.ServerConn, ch ssh.Channel, conn *Connection) {
 
 	var origin string
 
-	if p := conn.reverseHost.Load(); p != nil && *p != "" {
+	p := conn.reverseHost.Load()
+	if p != nil && *p != "" {
 		origin = fmt.Sprintf("%s [%s]",
 			*p, host)
 	} else {
@@ -6308,7 +6317,9 @@ func negotiateTelnet(r *bufio.Reader, remote net.Conn, ch ssh.Channel, logw io.W
 				if supportedOptions[opt] && opt == TeloptTTYPE &&
 					len(subData) > 0 && subData[0] == TelnetSend {
 					var termType string
-					if p := conn.termType.Load(); p != nil {
+
+					p := conn.termType.Load()
+					if p != nil {
 						termType = *p
 					}
 
@@ -7246,11 +7257,13 @@ func newSessionID(connections map[string]*Connection, mutex *sync.Mutex) string 
 ///////////////////////////////////////////////////////////////////////////////////////////////////
 
 func reserveSessionIDLocked(id string, activeConnections map[string]*Connection) bool {
-	if _, exists := activeConnections[id]; exists {
+	_, exists := activeConnections[id]
+	if exists {
 		return false
 	}
 
-	if _, exists := reservedSessionIDs[id]; exists {
+	_, exists = reservedSessionIDs[id]
+	if exists {
 		return false
 	}
 
@@ -7282,7 +7295,8 @@ func newShareableUsernameLocked() string {
 
 		username := "_" + string(b)
 
-		if _, found := shareableConnections[username]; !found {
+		_, found := shareableConnections[username]
+		if !found {
 			return username
 		}
 	}

@@ -330,11 +330,13 @@ func TestReserveConnectionSlot(t *testing.T) { //nolint:paralleltest,tparallel,n
 	close(start)
 	wg.Wait()
 
-	if got := winners.Load(); got != limit {
+	got := winners.Load()
+	if got != limit {
 		t.Fatalf("successful reservations = %d, want %d", got, limit)
 	}
 
-	if got := counter.Load(); got != limit {
+	got = counter.Load()
+	if got != limit {
 		t.Fatalf("reserved connection count = %d, want %d", got, limit)
 	}
 
@@ -342,7 +344,8 @@ func TestReserveConnectionSlot(t *testing.T) { //nolint:paralleltest,tparallel,n
 		t.Fatal("unlimited connection mode rejected a reservation")
 	}
 
-	if got := counter.Load(); got != limit+1 {
+	got = counter.Load()
+	if got != limit+1 {
 		t.Fatalf("unlimited reservation count = %d, want %d", got, limit+1)
 	}
 }
@@ -363,7 +366,8 @@ func TestReleaseConnectionSlot(t *testing.T) { //nolint:paralleltest,tparallel,n
 
 	releaseConnectionSlot()
 
-	if got := connectionsInFlight.Load(); got != 0 {
+	got := connectionsInFlight.Load()
+	if got != 0 {
 		t.Fatalf("connectionsInFlight after release = %d, want 0", got)
 	}
 }
@@ -389,7 +393,8 @@ func TestConnectionCancelRunsExactlyOnce(t *testing.T) { //nolint:paralleltest,t
 
 	wg.Wait()
 
-	if got := calls.Load(); got != 1 {
+	got := calls.Load()
+	if got != 1 {
 		t.Fatalf("cancel function called %d times, want exactly once", got)
 	}
 }
@@ -414,47 +419,55 @@ func TestConnectionTimeoutBounds(t *testing.T) { //nolint:paralleltest,tparallel
 	timeMax = 20 * time.Second
 	timeDefMax = 0
 
-	if got, want := boundedConnectionTimeout(conn, 30*time.Second, now),
-		16*time.Second; got != want {
+	got, want := boundedConnectionTimeout(conn, 30*time.Second, now), 16*time.Second
+	if got != want {
 		t.Fatalf("global time-max bound = %s, want %s", got, want)
 	}
 
 	conn.isDefaultTarget = true
 	timeDefMax = 10 * time.Second
 
-	if got, want := boundedConnectionTimeout(conn, 30*time.Second, now),
-		6*time.Second; got != want {
+	got, want = boundedConnectionTimeout(conn, 30*time.Second, now), 6*time.Second
+	if got != want {
 		t.Fatalf("default-target time-max bound = %s, want %s", got, want)
 	}
 
 	conn.isDefaultTarget = false
 	timeMax = 0
 
-	if got, want := boundedConnectionTimeout(conn, 30*time.Second, now),
-		30*time.Second; got != want {
+	got, want = boundedConnectionTimeout(conn, 30*time.Second, now), 30*time.Second
+	if got != want {
 		t.Fatalf("unlimited time-max bound = %s, want %s", got, want)
 	}
 
-	if got := boundedConnectionTimeout(conn, 0, now); got != 0 {
+	got = boundedConnectionTimeout(conn, 0, now)
+	if got != 0 {
 		t.Fatalf("disabled dial-timeout without time-max = %s, want 0", got)
 	}
 
 	timeMax = 20 * time.Second
-	if got, want := boundedConnectionTimeout(conn, 0, now), 16*time.Second; got != want {
+
+	got, want = boundedConnectionTimeout(conn, 0, now), 16*time.Second
+	if got != want {
 		t.Fatalf("disabled dial-timeout with time-max = %s, want remaining budget %s", got, want)
 	}
 
 	timeMax = 4 * time.Second
-	if got := boundedConnectionTimeout(conn, 30*time.Second, now); got >= 0 {
+
+	got = boundedConnectionTimeout(conn, 30*time.Second, now)
+	if got >= 0 {
 		t.Fatalf("exactly exhausted connection budget = %s, want an immediate timeout", got)
 	}
 
 	timeMax = 2 * time.Second
-	if got := boundedConnectionTimeout(conn, 30*time.Second, now); got >= 0 {
+
+	got = boundedConnectionTimeout(conn, 30*time.Second, now)
+	if got >= 0 {
 		t.Fatalf("expired connection budget = %s, want an immediate timeout", got)
 	}
 
-	if got := boundedConnectionTimeout(conn, 0, now); got >= 0 {
+	got = boundedConnectionTimeout(conn, 0, now)
+	if got >= 0 {
 		t.Fatalf(
 			"expired connection budget with disabled dial-timeout = %s, want an immediate timeout",
 			got,
@@ -462,13 +475,16 @@ func TestConnectionTimeoutBounds(t *testing.T) { //nolint:paralleltest,tparallel
 	}
 
 	timeMax = 5 * time.Second
-	if got, want := effectiveSSHHandshakeTimeout(), 5*time.Second; got != want {
+
+	got, want = effectiveSSHHandshakeTimeout(), 5*time.Second
+	if got != want {
 		t.Fatalf("SSH handshake timeout = %s, want %s", got, want)
 	}
 
 	timeMax = 60 * time.Second
 
-	if got, want := effectiveSSHHandshakeTimeout(), sshHandshakeTimeout; got != want {
+	got, want = effectiveSSHHandshakeTimeout(), sshHandshakeTimeout
+	if got != want {
 		t.Fatalf("SSH handshake timeout = %s, want default %s", got, want)
 	}
 }
@@ -602,11 +618,14 @@ func TestTelnetStreamDecoderIncompleteCommands( //nolint:paralleltest,tparallel,
 	}
 
 	decoder = &telnetStreamDecoder{decoder: charmap.CodePage437.NewDecoder()}
-	if got := decoder.Decode([]byte{TelcmdIAC}); len(got) != 0 {
+
+	got = decoder.Decode([]byte{TelcmdIAC})
+	if len(got) != 0 {
 		t.Fatalf("trailing IAC was emitted before its next byte: %v", got)
 	}
 
-	if got := decoder.Flush(); !bytes.Equal(got, []byte{TelcmdIAC}) {
+	got = decoder.Flush()
+	if !bytes.Equal(got, []byte{TelcmdIAC}) {
 		t.Fatalf("Flush() = %v, want one literal IAC", got)
 	}
 }
@@ -623,23 +642,27 @@ func TestTerminalTypeSanitizationAndEscaping( //nolint:paralleltest,tparallel,no
 
 	noSanitize = false
 
-	if got, want := sanitizeTerminalType(input), "x???"; got != want {
-		t.Fatalf("sanitized terminal type = %q, want %q", got, want)
+	gotStr, wantStr := sanitizeTerminalType(input), "x???"
+	if gotStr != wantStr {
+		t.Fatalf("sanitized terminal type = %q, want %q", gotStr, wantStr)
 	}
 
 	noSanitize = true
 
-	if got := sanitizeTerminalType(input); got != input {
-		t.Fatalf("--no-sanitize terminal type = %q, want original %q", got, input)
+	gotStr = sanitizeTerminalType(input)
+	if gotStr != input {
+		t.Fatalf("--no-sanitize terminal type = %q, want original %q", gotStr, input)
 	}
 
-	if got, want := sanitizeForLog("x\r\né"), "x??é"; got != want {
-		t.Fatalf("log sanitization with --no-sanitize = %q, want %q", got, want)
+	gotStr, wantStr = sanitizeForLog("x\r\né"), "x??é"
+	if gotStr != wantStr {
+		t.Fatalf("log sanitization with --no-sanitize = %q, want %q", gotStr, wantStr)
 	}
 
-	if got, want := sanitizeForLog("x\r\n\xff"), "x??\xff"; got != want {
+	gotStr, wantStr = sanitizeForLog("x\r\n\xff"), "x??\xff"
+	if gotStr != wantStr {
 		t.Fatalf("--no-sanitize did not preserve non-control terminal bytes: %q, want %q",
-			got, want)
+			gotStr, wantStr)
 	}
 
 	got := encodeTelnetSubnegotiation(
@@ -733,7 +756,8 @@ func TestWatchMonitorInputSignalsDisconnect( //nolint:paralleltest,tparallel,nol
 				t.Fatal("monitor input reader did not terminate")
 			}
 
-			if got := channel.closeCount.Load(); got != 0 {
+			got := channel.closeCount.Load()
+			if got != 0 {
 				t.Fatalf("monitor input reader closed the channel %d times", got)
 			}
 		})
@@ -1078,7 +1102,8 @@ func TestHandleConnClosesTransportAfterSessionHandlerReturns( //nolint:parallelt
 		t.Fatal("handleConn did not close after its session handler returned")
 	}
 
-	if got := connectionsInFlight.Load(); got != 0 {
+	got := connectionsInFlight.Load()
+	if got != 0 {
 		t.Fatalf("connectionsInFlight = %d after teardown, want 0", got)
 	}
 
@@ -1239,7 +1264,8 @@ func TestHandleConnTimesOutWaitingForFirstSessionChannel( //nolint:paralleltest,
 		t.Fatal("handleConn did not close after the first-session-channel timeout")
 	}
 
-	if got := connectionsInFlight.Load(); got != 0 {
+	got := connectionsInFlight.Load()
+	if got != 0 {
 		t.Fatalf("connectionsInFlight = %d after timeout teardown, want 0", got)
 	}
 
@@ -1432,7 +1458,8 @@ func TestHandleConnCleansUpDisconnectedMonitorSession( //nolint:paralleltest,tpa
 		t.Fatal("handleConn did not clean up after monitor channel EOF")
 	}
 
-	if got := connectionsInFlight.Load(); got != 0 {
+	got := connectionsInFlight.Load()
+	if got != 0 {
 		t.Fatalf("connectionsInFlight = %d after monitor teardown, want 0", got)
 	}
 
@@ -1445,7 +1472,8 @@ func TestHandleConnCleansUpDisconnectedMonitorSession( //nolint:paralleltest,tpa
 	if activeConnections != 0 || reservedCount != 0 {
 		t.Fatalf(
 			"connection bookkeeping unclean after monitor teardown: connections=%d reservations=%d",
-			activeConnections, reservedCount)
+			activeConnections, reservedCount,
+		)
 	}
 
 	if remainingShareable == nil || remainingShareable.ID != "monitored-session" {
@@ -1525,7 +1553,8 @@ func TestNAWSNegotiationStateTransitions(t *testing.T) { //nolint:paralleltest,t
 		t.Fatal("duplicate initial NAWS offer was sent")
 	}
 
-	if got := len(recorder.writes); got != 1 {
+	got := len(recorder.writes)
+	if got != 1 {
 		t.Fatalf("initial NAWS offer writes = %d, want 1", got)
 	}
 
@@ -1545,7 +1574,8 @@ func TestNAWSNegotiationStateTransitions(t *testing.T) { //nolint:paralleltest,t
 
 	sendNaws(conn, 80, 24)
 
-	if got := len(recorder.writes); got != writeCount+1 {
+	got = len(recorder.writes)
+	if got != writeCount+1 {
 		t.Fatalf("NAWS writes after DO = %d, want %d", got, writeCount+1)
 	}
 
@@ -1569,7 +1599,8 @@ func TestNAWSNegotiationStateTransitions(t *testing.T) { //nolint:paralleltest,t
 
 	sendNaws(conn, 100, 40)
 
-	if got := len(recorder.writes); got != writeCount {
+	got = len(recorder.writes)
+	if got != writeCount {
 		t.Fatalf("NAWS writes after DONT = %d, want no additional writes (count %d)",
 			got, writeCount)
 	}
@@ -1648,7 +1679,8 @@ func TestConcurrentNAWSOffersSendOnlyOnce(t *testing.T) { //nolint:paralleltest,
 
 	wg.Wait()
 
-	if got := offers.Load(); got != 1 {
+	got := offers.Load()
+	if got != 1 {
 		t.Fatalf("successful concurrent NAWS offers = %d, want 1", got)
 	}
 
@@ -1782,7 +1814,8 @@ func TestNewSessionIDReservationsAreUniqueConcurrently( //nolint:paralleltest,tp
 
 	seen := make(map[string]struct{}, count)
 	for id := range ids {
-		if _, exists := seen[id]; exists {
+		_, exists := seen[id]
+		if exists {
 			t.Fatalf("concurrent session ID reservation returned duplicate ID %q", id)
 		}
 
