@@ -34,11 +34,15 @@
     initial startup.
   * Fixed a potential race condition in session ID generation
   * Removed the unnecessary `EnvironmentFile` from the systemd unit.
+  * Updated minimum Android version from 5.0 (API Level 21) to Android
+    6.0 (API Level 23) due to updated Android NDK.
 * Dependency Updates
   * Updated [`ulikunitz/xz`](https://github.com/ulikunitz/xz)
     from `v0.5.17` to `v0.5.18`.
   * Updated [`gorilla/websocket`](https://github.com/gorilla/websocket)
     from `v1.5.3` to `v1.5.4-0.20250319132907-e064f32e3674`.
+  * Updated the [Android NDK](https://developer.android.com/ndk/)
+    from `r30` to `r31-beta1`.
 * Testing Improvements
   * Added some regression tests covering access-control initialization
     and reload failures, connection limits and lifecycle management,
