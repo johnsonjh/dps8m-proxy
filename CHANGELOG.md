@@ -8,6 +8,12 @@
 * New Features & Improvements
   * Added new IPv6 address support to mDNS service announcements.
   * Improved TELNET NAWS state tracking and synchronization.
+  * Fixed a race in TELNET NAWS negotiation that could cause an initial
+    window-size update to be lost.
+  * Fixed connection listing function so an invalid monitor entry no
+    longer prevents other connections from being displayed.
+  * Prevented duplicate attempts to close the remote connection during
+    shutdown, avoiding spurious close warnings.
   * Added a configurable `--dial-timeout` option, defaulting to 30
     seconds, for TCP and UNIX-domain socket connections to the TELNET
     target.
@@ -18,6 +24,9 @@
   * Improved terminal-type and log-field sanitization.
   * Corrected TELNET terminal-type (`TTYPE`) handling to properly
     escape IAC bytes in subnegotiation data.
+  * Fixed TELNET `TTYPE` negotiation state handling to prevent
+    redundant `WONT TTYPE` responses when the client reports an empty
+    terminal type.
   * Improved the monitor-session cleanup when the monitoring client
     unexpectedly disconnects or closes its session channel.
   * Fixed TELNET negotiation parsing to correctly handle commands and

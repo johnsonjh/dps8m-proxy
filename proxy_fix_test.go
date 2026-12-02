@@ -14,6 +14,7 @@ package main
 ///////////////////////////////////////////////////////////////////////////////////////////////////
 
 import (
+	"bufio"
 	"bytes"
 	"context"
 	"crypto/ed25519"
@@ -53,8 +54,10 @@ func TestReloadListsFailsWithoutReplacingActiveLists( //nolint:paralleltest,tpar
 		whitelistFile = originalWhitelistFile
 
 		networksMutex.Lock()
+
 		blacklistedNetworks = originalBlacklist
 		whitelistedNetworks = originalWhitelist
+
 		networksMutex.Unlock()
 
 		log.SetOutput(originalLogOutput)
@@ -142,8 +145,10 @@ func TestReloadListsReturnsErrorOnInitialACLFailures( //nolint:paralleltest,tpar
 		whitelistFile = originalWhitelistFile
 
 		networksMutex.Lock()
+
 		blacklistedNetworks = originalBlacklist
 		whitelistedNetworks = originalWhitelist
+
 		networksMutex.Unlock()
 
 		log.SetOutput(originalLogOutput)
@@ -179,8 +184,10 @@ func TestReloadListsReturnsErrorOnInitialACLFailures( //nolint:paralleltest,tpar
 			whitelistFile = tt.whitelistFile
 
 			networksMutex.Lock()
+
 			blacklistedNetworks = nil
 			whitelistedNetworks = nil
+
 			networksMutex.Unlock()
 
 			err := reloadLists()
@@ -213,8 +220,10 @@ func TestReloadListsReturnsErrorOnInitialACLFailures( //nolint:paralleltest,tpar
 	whitelistFile = ""
 
 	networksMutex.Lock()
+
 	blacklistedNetworks = nil
 	whitelistedNetworks = nil
+
 	networksMutex.Unlock()
 
 	err = reloadLists()
@@ -251,8 +260,10 @@ func TestReloadListsWhitelistOnlyInstallsDefaultDeny( //nolint:paralleltest,tpar
 		whitelistFile = originalWhitelistFile
 
 		networksMutex.Lock()
+
 		blacklistedNetworks = originalBlacklist
 		whitelistedNetworks = originalWhitelist
+
 		networksMutex.Unlock()
 
 		log.SetOutput(originalLogOutput)
@@ -910,7 +921,9 @@ func waitForConnectionMapCount(t *testing.T, want int) {
 
 	for {
 		connectionsMutex.Lock()
+
 		got := len(connections)
+
 		connectionsMutex.Unlock()
 
 		if got == want {
@@ -944,19 +957,23 @@ func TestHandleConnClosesTransportAfterSessionHandlerReturns( //nolint:parallelt
 	originalLogOutput := log.Writer()
 
 	connectionsMutex.Lock()
+
 	originalConnections := connections
 	originalShareableConnections := shareableConnections
 	originalReservations := reservedSessionIDs
 	connections = make(map[string]*Connection)
 	shareableConnections = make(map[string]*Connection)
 	reservedSessionIDs = make(map[string]struct{})
+
 	connectionsMutex.Unlock()
 
 	networksMutex.Lock()
+
 	originalBlacklist := blacklistedNetworks
 	originalWhitelist := whitelistedNetworks
 	blacklistedNetworks = nil
 	whitelistedNetworks = nil
+
 	networksMutex.Unlock()
 
 	originalInFlight := connectionsInFlight.Load()
@@ -976,14 +993,18 @@ func TestHandleConnClosesTransportAfterSessionHandlerReturns( //nolint:parallelt
 		log.SetOutput(originalLogOutput)
 
 		connectionsMutex.Lock()
+
 		connections = originalConnections
 		shareableConnections = originalShareableConnections
 		reservedSessionIDs = originalReservations
+
 		connectionsMutex.Unlock()
 
 		networksMutex.Lock()
+
 		blacklistedNetworks = originalBlacklist
 		whitelistedNetworks = originalWhitelist
+
 		networksMutex.Unlock()
 
 		connectionsInFlight.Store(originalInFlight)
@@ -1108,9 +1129,11 @@ func TestHandleConnClosesTransportAfterSessionHandlerReturns( //nolint:parallelt
 	}
 
 	connectionsMutex.Lock()
+
 	activeConnections := len(connections)
 	shareableCount := len(shareableConnections)
 	reservedCount := len(reservedSessionIDs)
+
 	connectionsMutex.Unlock()
 
 	if activeConnections != 0 || shareableCount != 0 || reservedCount != 0 {
@@ -1137,19 +1160,23 @@ func TestHandleConnTimesOutWaitingForFirstSessionChannel( //nolint:paralleltest,
 	originalLogOutput := log.Writer()
 
 	connectionsMutex.Lock()
+
 	originalConnections := connections
 	originalShareableConnections := shareableConnections
 	originalReservations := reservedSessionIDs
 	connections = make(map[string]*Connection)
 	shareableConnections = make(map[string]*Connection)
 	reservedSessionIDs = make(map[string]struct{})
+
 	connectionsMutex.Unlock()
 
 	networksMutex.Lock()
+
 	originalBlacklist := blacklistedNetworks
 	originalWhitelist := whitelistedNetworks
 	blacklistedNetworks = nil
 	whitelistedNetworks = nil
+
 	networksMutex.Unlock()
 
 	originalInFlight := connectionsInFlight.Load()
@@ -1168,14 +1195,18 @@ func TestHandleConnTimesOutWaitingForFirstSessionChannel( //nolint:paralleltest,
 		log.SetOutput(originalLogOutput)
 
 		connectionsMutex.Lock()
+
 		connections = originalConnections
 		shareableConnections = originalShareableConnections
 		reservedSessionIDs = originalReservations
+
 		connectionsMutex.Unlock()
 
 		networksMutex.Lock()
+
 		blacklistedNetworks = originalBlacklist
 		whitelistedNetworks = originalWhitelist
+
 		networksMutex.Unlock()
 
 		connectionsInFlight.Store(originalInFlight)
@@ -1270,9 +1301,11 @@ func TestHandleConnTimesOutWaitingForFirstSessionChannel( //nolint:paralleltest,
 	}
 
 	connectionsMutex.Lock()
+
 	activeConnections := len(connections)
 	shareableCount := len(shareableConnections)
 	reservedCount := len(reservedSessionIDs)
+
 	connectionsMutex.Unlock()
 
 	if activeConnections != 0 || shareableCount != 0 || reservedCount != 0 {
@@ -1303,6 +1336,7 @@ func TestHandleConnCleansUpDisconnectedMonitorSession( //nolint:paralleltest,tpa
 	monitoredCtx, monitoredCancel := context.WithCancel(context.Background())
 
 	connectionsMutex.Lock()
+
 	originalConnections := connections
 	originalShareableConnections := shareableConnections
 	originalReservations := reservedSessionIDs
@@ -1314,13 +1348,16 @@ func TestHandleConnCleansUpDisconnectedMonitorSession( //nolint:paralleltest,tpa
 			cancelCtx: monitoredCtx,
 		},
 	}
+
 	connectionsMutex.Unlock()
 
 	networksMutex.Lock()
+
 	originalBlacklist := blacklistedNetworks
 	originalWhitelist := whitelistedNetworks
 	blacklistedNetworks = nil
 	whitelistedNetworks = nil
+
 	networksMutex.Unlock()
 
 	originalInFlight := connectionsInFlight.Load()
@@ -1341,14 +1378,18 @@ func TestHandleConnCleansUpDisconnectedMonitorSession( //nolint:paralleltest,tpa
 		log.SetOutput(originalLogOutput)
 
 		connectionsMutex.Lock()
+
 		connections = originalConnections
 		shareableConnections = originalShareableConnections
 		reservedSessionIDs = originalReservations
+
 		connectionsMutex.Unlock()
 
 		networksMutex.Lock()
+
 		blacklistedNetworks = originalBlacklist
 		whitelistedNetworks = originalWhitelist
+
 		networksMutex.Unlock()
 
 		connectionsInFlight.Store(originalInFlight)
@@ -1464,9 +1505,11 @@ func TestHandleConnCleansUpDisconnectedMonitorSession( //nolint:paralleltest,tpa
 	}
 
 	connectionsMutex.Lock()
+
 	activeConnections := len(connections)
 	reservedCount := len(reservedSessionIDs)
 	remainingShareable := shareableConnections["proxy-monitor"]
+
 	connectionsMutex.Unlock()
 
 	if activeConnections != 0 || reservedCount != 0 {
@@ -1523,6 +1566,16 @@ func TestMonitorChannelsForTargetSkipsUninitializedChannel( //nolint:paralleltes
 		t.Fatalf("monitor channels = %d, want 0 before the session channel is initialized",
 			len(got))
 	}
+}
+
+///////////////////////////////////////////////////////////////////////////////////////////////////
+
+func sendNaws(conn *Connection, width, height uint32) {
+	conn.nawsNegotiationMutex.Lock()
+
+	defer conn.nawsNegotiationMutex.Unlock()
+
+	sendNawsLocked(conn, width, height)
 }
 
 ///////////////////////////////////////////////////////////////////////////////////////////////////
@@ -1692,7 +1745,9 @@ func TestConcurrentNAWSOffersSendOnlyOnce(t *testing.T) { //nolint:paralleltest,
 ///////////////////////////////////////////////////////////////////////////////////////////////////
 
 type recordingNetConn struct {
-	writes [][]byte
+	writes     [][]byte
+	closeCount atomic.Uint64
+	closeErr   error
 }
 
 ///////////////////////////////////////////////////////////////////////////////////////////////////
@@ -1712,7 +1767,9 @@ func (conn *recordingNetConn) Write(data []byte) (int, error) {
 ///////////////////////////////////////////////////////////////////////////////////////////////////
 
 func (conn *recordingNetConn) Close() error {
-	return nil
+	conn.closeCount.Add(1)
+
+	return conn.closeErr
 }
 
 ///////////////////////////////////////////////////////////////////////////////////////////////////
@@ -1749,11 +1806,13 @@ func (conn *recordingNetConn) SetWriteDeadline(time.Time) error {
 
 func TestReserveSessionIDLocked(t *testing.T) { //nolint:paralleltest,tparallel,nolintlint
 	connectionsMutex.Lock()
+
 	originalReservations := reservedSessionIDs
 
 	reservedSessionIDs = make(map[string]struct{})
 	defer func() {
 		reservedSessionIDs = originalReservations
+
 		connectionsMutex.Unlock()
 	}()
 
@@ -1786,13 +1845,17 @@ func TestNewSessionIDReservationsAreUniqueConcurrently( //nolint:paralleltest,tp
 	t *testing.T,
 ) {
 	connectionsMutex.Lock()
+
 	originalReservations := reservedSessionIDs
 	reservedSessionIDs = make(map[string]struct{})
+
 	connectionsMutex.Unlock()
 
 	defer func() {
 		connectionsMutex.Lock()
+
 		reservedSessionIDs = originalReservations
+
 		connectionsMutex.Unlock()
 	}()
 
@@ -1827,7 +1890,9 @@ func TestNewSessionIDReservationsAreUniqueConcurrently( //nolint:paralleltest,tp
 	}
 
 	connectionsMutex.Lock()
+
 	reservationCount := len(reservedSessionIDs)
+
 	connectionsMutex.Unlock()
 
 	if reservationCount != count {
@@ -1956,6 +2021,389 @@ func TestSelectMDNSInterfaceAddresses(t *testing.T) { //nolint:paralleltest,tpar
 				}
 			}
 		})
+	}
+}
+
+///////////////////////////////////////////////////////////////////////////////////////////////////
+
+func TestPendingNAWSWindowChangeSurvivesInitialNegotiation( //nolint:paralleltest,tparallel,nolintlint
+	t *testing.T,
+) {
+	tests := []struct {
+		name          string
+		initialWindow *nawsSize
+	}{
+		{name: "unset initial dimensions"},
+		{name: "zero initial dimensions", initialWindow: &nawsSize{}},
+	}
+
+	for _, tt := range tests { //nolint:paralleltest,tparallel,nolintlint
+		t.Run(tt.name, func(t *testing.T) {
+			conn := &Connection{nawsKick: make(chan struct{}, 1)}
+			recorder := &recordingNetConn{}
+			conn.telnetConn = recorder
+
+			if tt.initialWindow != nil {
+				conn.initialWindow.Store(tt.initialWindow)
+			}
+
+			if !offerNAWS(conn) {
+				t.Fatal("initial NAWS offer was not sent")
+			}
+
+			kickNaws(conn, 100, 30)
+			kickNaws(conn, 120, 40)
+
+			select {
+			case <-conn.nawsKick:
+			default:
+				t.Fatal("initial window-change did not wake the NAWS sender")
+			}
+
+			// The sender can consume this wake-up before DO NAWS, but must retain the size.
+			sendPendingNAWS(conn)
+
+			if len(recorder.writes) != 1 {
+				t.Fatalf("inactive NAWS writes = %d, want only the initial WILL offer",
+					len(recorder.writes))
+			}
+
+			response, sendResponse := updateNAWSNegotiation(conn, TelcmdDO)
+			if sendResponse {
+				t.Fatalf("DO response = %s, want no response because WILL was already offered",
+					cmdName(response))
+			}
+
+			flushPendingNAWS(conn, 0, 0)
+
+			select {
+			case <-conn.nawsKick:
+			default:
+				t.Fatal("pending window-change was not re-signaled after NAWS activation")
+			}
+
+			sendPendingNAWS(conn)
+
+			want := []byte{
+				TelcmdIAC, TelcmdSB, TeloptNAWS,
+				0, 120, 0, 40,
+				TelcmdIAC, TelcmdSE,
+			}
+			if got := recorder.writes[len(recorder.writes)-1]; !bytes.Equal(got, want) {
+				t.Fatalf("pending NAWS packet = %v, want %v", got, want)
+			}
+
+			// Re-signaling an unchanged pending value must not send it twice.
+			sendPendingNAWS(conn)
+
+			if got, want := len(recorder.writes), 2; got != want {
+				t.Fatalf("NAWS writes after duplicate send attempt = %d, want %d", got, want)
+			}
+		})
+	}
+}
+
+///////////////////////////////////////////////////////////////////////////////////////////////////
+
+func TestInitialNAWSSizeIsSentAfterNegotiation( //nolint:paralleltest,tparallel,nolintlint
+	t *testing.T,
+) {
+	conn := &Connection{nawsKick: make(chan struct{}, 1)}
+	conn.initialWindow.Store(&nawsSize{width: 80, height: 24})
+
+	recorder := &recordingNetConn{}
+	conn.telnetConn = recorder
+
+	if !offerNAWS(conn) {
+		t.Fatal("initial NAWS offer was not sent")
+	}
+
+	updateNAWSNegotiation(conn, TelcmdDO)
+	flushPendingNAWS(conn, 80, 24)
+
+	select {
+	case <-conn.nawsKick:
+	default:
+		t.Fatal("initial window size was not signaled after negotiation")
+	}
+
+	sendPendingNAWS(conn)
+
+	if len(recorder.writes) == 0 {
+		t.Fatal("no TELNET writes recorded")
+	}
+
+	want := []byte{
+		TelcmdIAC, TelcmdSB, TeloptNAWS,
+		0, 80, 0, 24,
+		TelcmdIAC, TelcmdSE,
+	}
+
+	got := recorder.writes[len(recorder.writes)-1]
+	if !bytes.Equal(got, want) {
+		t.Fatalf("initial NAWS packet = %v, want %v", got, want)
+	}
+}
+
+///////////////////////////////////////////////////////////////////////////////////////////////////
+
+func TestCloseRemoteConnectionOnce(t *testing.T) { //nolint:paralleltest,tparallel,nolintlint
+	tests := []struct {
+		name     string
+		closeErr error
+		wantLog  bool
+	}{
+		{name: "already closed", closeErr: net.ErrClosed},
+		{
+			name:     "unexpected close error",
+			closeErr: errors.New("synthetic close failure"), wantLog: true,
+		},
+	}
+
+	for _, tt := range tests { //nolint:paralleltest,tparallel,nolintlint
+		t.Run(tt.name, func(t *testing.T) {
+			originalLogOutput := log.Writer()
+
+			var logOutput bytes.Buffer
+
+			log.SetOutput(&logOutput)
+			defer log.SetOutput(originalLogOutput)
+
+			recorder := &recordingNetConn{closeErr: tt.closeErr}
+
+			var closeOnce sync.Once
+
+			var wg sync.WaitGroup
+			for range 16 {
+				wg.Go(func() {
+					closeRemoteConnectionOnce(recorder, &closeOnce, "test-session")
+				})
+			}
+
+			wg.Wait()
+
+			if got := recorder.closeCount.Load(); got != 1 {
+				t.Fatalf("remote Close() calls = %d, want 1", got)
+			}
+
+			gotLog := strings.Contains(logOutput.String(),
+				"Error closing remote connection for test-session")
+			if gotLog != tt.wantLog {
+				t.Fatalf("unexpected close log presence = %t, want %t: %q",
+					gotLog, tt.wantLog, logOutput.String())
+			}
+		})
+	}
+}
+
+///////////////////////////////////////////////////////////////////////////////////////////////////
+
+func TestTTYPEUnavailableClearsWeWillState( //nolint:paralleltest,tparallel,nolintlint
+	t *testing.T,
+) {
+	originalDebugNegotiation := debugNegotiation
+	originalLogOutput := log.Writer()
+	debugNegotiation = false
+
+	log.SetOutput(io.Discard)
+
+	defer func() {
+		debugNegotiation = originalDebugNegotiation
+
+		log.SetOutput(originalLogOutput)
+	}()
+
+	conn := &Connection{}
+	recorder := &recordingNetConn{}
+	conn.telnetConn = recorder
+
+	stream := []byte{
+		TelcmdIAC, TelcmdDO, TeloptTTYPE,
+		TelcmdIAC, TelcmdSB, TeloptTTYPE, TelnetSend, TelcmdIAC, TelcmdSE,
+		TelcmdIAC, TelcmdSB, TeloptTTYPE, TelnetSend, TelcmdIAC, TelcmdSE,
+		TelcmdIAC, TelcmdDONT, TeloptTTYPE,
+	}
+
+	ch := &testSSHChannel{reader: strings.NewReader("")}
+
+	negotiateTelnet(bufio.NewReader(bytes.NewReader(stream)), recorder, ch, io.Discard, conn)
+
+	wontCount := 0
+
+	for _, write := range recorder.writes {
+		if bytes.Equal(write, []byte{TelcmdIAC, TelcmdWONT, TeloptTTYPE}) {
+			wontCount++
+		}
+	}
+
+	if wontCount != 1 {
+		t.Fatalf("WONT TTYPE commands = %d, want exactly 1", wontCount)
+	}
+}
+
+///////////////////////////////////////////////////////////////////////////////////////////////////
+
+type listTestSSHConn struct{}
+
+///////////////////////////////////////////////////////////////////////////////////////////////////
+
+func (*listTestSSHConn) User() string {
+	return "test-user"
+}
+
+///////////////////////////////////////////////////////////////////////////////////////////////////
+
+func (*listTestSSHConn) SessionID() []byte {
+	return nil
+}
+
+///////////////////////////////////////////////////////////////////////////////////////////////////
+
+func (*listTestSSHConn) ClientVersion() []byte {
+	return []byte("SSH-2.0-test-client")
+}
+
+///////////////////////////////////////////////////////////////////////////////////////////////////
+
+func (*listTestSSHConn) ServerVersion() []byte {
+	return []byte("SSH-2.0-test-server")
+}
+
+///////////////////////////////////////////////////////////////////////////////////////////////////
+
+func (*listTestSSHConn) RemoteAddr() net.Addr {
+	return &net.TCPAddr{IP: net.ParseIP("192.0.2.10"), Port: 2222}
+}
+
+///////////////////////////////////////////////////////////////////////////////////////////////////
+
+func (*listTestSSHConn) LocalAddr() net.Addr {
+	return &net.TCPAddr{IP: net.ParseIP("192.0.2.20"), Port: 2222}
+}
+
+///////////////////////////////////////////////////////////////////////////////////////////////////
+
+func (*listTestSSHConn) SendRequest(string, bool, []byte) (bool, []byte, error) {
+	return false, nil, nil
+}
+
+///////////////////////////////////////////////////////////////////////////////////////////////////
+
+//nolint:ireturn
+func (*listTestSSHConn) OpenChannel(string, []byte) (ssh.Channel, <-chan *ssh.Request, error) {
+	return nil, nil, errors.New("not implemented")
+}
+
+///////////////////////////////////////////////////////////////////////////////////////////////////
+
+func (*listTestSSHConn) Close() error {
+	return nil
+}
+
+///////////////////////////////////////////////////////////////////////////////////////////////////
+
+func (*listTestSSHConn) Wait() error {
+	return nil
+}
+
+///////////////////////////////////////////////////////////////////////////////////////////////////
+
+func TestListConnectionsContinuesAfterInvalidMonitor( //nolint:paralleltest,tparallel,nolintlint
+	t *testing.T,
+) {
+	originalLogOutput := log.Writer()
+	originalStdout := os.Stdout
+
+	log.SetOutput(io.Discard)
+
+	connectionsMutex.Lock()
+
+	originalConnections := connections
+	connections = make(map[string]*Connection)
+
+	connectionsMutex.Unlock()
+
+	defer func() {
+		log.SetOutput(originalLogOutput)
+
+		os.Stdout = originalStdout
+
+		connectionsMutex.Lock()
+
+		connections = originalConnections
+
+		connectionsMutex.Unlock()
+	}()
+
+	newSSHConn := func() *ssh.ServerConn {
+		return &ssh.ServerConn{Conn: &listTestSSHConn{}}
+	}
+
+	now := time.Now()
+	normal := &Connection{
+		ID:        "normal-session",
+		sshConn:   newSSHConn(),
+		userName:  "normal-user",
+		startTime: now,
+	}
+	normal.lastActivityTime.Store(now.UnixNano())
+
+	validMonitor := &Connection{
+		ID:                  "valid-monitor",
+		sshConn:             newSSHConn(),
+		userName:            "monitor-user",
+		startTime:           now.Add(time.Millisecond),
+		monitoredConnection: &Connection{ID: "target-session"},
+	}
+	validMonitor.monitoring.Store(true)
+
+	invalidMonitor := &Connection{
+		ID:        "invalid-monitor",
+		sshConn:   newSSHConn(),
+		userName:  "broken-monitor",
+		startTime: now.Add(2 * time.Millisecond),
+	}
+	invalidMonitor.monitoring.Store(true)
+
+	connectionsMutex.Lock()
+
+	connections[normal.ID] = normal
+	connections[validMonitor.ID] = validMonitor
+	connections[invalidMonitor.ID] = invalidMonitor
+
+	connectionsMutex.Unlock()
+
+	reader, writer, err := os.Pipe()
+	if err != nil {
+		t.Fatalf("create stdout pipe: %v", err)
+	}
+	defer func() { _ = reader.Close() }()
+	defer func() { _ = writer.Close() }()
+
+	os.Stdout = writer
+
+	listConnections(false)
+
+	err = writer.Close()
+	if err != nil {
+		t.Fatalf("close stdout writer: %v", err)
+	}
+
+	os.Stdout = originalStdout
+
+	output, err := io.ReadAll(reader)
+	if err != nil {
+		t.Fatalf("read captured connection list: %v", err)
+	}
+
+	for _, want := range []string{"normal-session", "valid-monitor"} {
+		if !strings.Contains(string(output), want) {
+			t.Errorf("connection listing omitted %q: %s", want, output)
+		}
+	}
+
+	if strings.Contains(string(output), "invalid-monitor") {
+		t.Fatalf("connection listing included inconsistent monitor entry: %s", output)
 	}
 }
 

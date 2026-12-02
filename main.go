@@ -348,6 +348,7 @@ type Connection struct {
 	target               atomic.Pointer[targetEndpoint]
 	reverseHost          atomic.Pointer[string]
 	nawsPending          atomic.Pointer[nawsSize]
+	nawsLastSent         atomic.Pointer[nawsSize]
 	nawsKick             chan struct{}
 	shareableUsername    string
 	userName             string
@@ -2971,7 +2972,7 @@ func listConnections(truncate bool) {
 				log.Printf("%sInternal error: monitoring enabled but monitoredConnection is nil!",
 					warnPrefix())
 
-				return
+				continue
 			}
 
 			details = fmt.Sprintf("%s@%s -> %s",
@@ -3220,7 +3221,9 @@ func listConfiguration() {
 	updateMaxLength(s4)
 
 	consoleLogMutex.Lock()
+
 	clName := consoleLog
+
 	consoleLogMutex.Unlock()
 
 	if clName != "" {
@@ -3444,7 +3447,9 @@ func listConfiguration() {
 		noLog))
 
 	consoleLogMutex.Lock()
+
 	clName = consoleLog
+
 	consoleLogMutex.Unlock()
 
 	if clName != "" {
@@ -3591,6 +3596,7 @@ func reloadLists() error {
 	}
 
 	networksMutex.Lock()
+
 	defer networksMutex.Unlock()
 
 	if blacklistReloaded {
@@ -3812,21 +3818,16 @@ func killAllConnections() {
 
 ///////////////////////////////////////////////////////////////////////////////////////////////////
 
-func sendNaws(conn *Connection, width, height uint32) {
-	conn.nawsNegotiationMutex.Lock()
-	defer conn.nawsNegotiationMutex.Unlock()
-
+func sendNawsLocked(conn *Connection, width, height uint32) bool {
 	if !conn.nawsActive.Load() || !hasTelnetConn(conn) {
-		return
+		return false
 	}
 
-	if width == 0 ||
-		width > 65535 {
+	if width == 0 || width > 65535 {
 		width = 1
 	}
 
-	if height == 0 ||
-		height > 65535 {
+	if height == 0 || height > 65535 {
 		height = 1
 	}
 
@@ -3854,6 +3855,46 @@ func sendNaws(conn *Connection, width, height uint32) {
 	if err != nil {
 		log.Printf("%sError sending NAWS to TELNET target for %s: %v",
 			warnPrefix(), conn.ID, err)
+
+		return false
+	}
+
+	return true
+}
+
+///////////////////////////////////////////////////////////////////////////////////////////////////
+
+func signalPendingNAWS(conn *Connection) {
+	pending := conn.nawsPending.Load()
+	if pending == nil || conn.nawsLastSent.Load() == pending {
+		return
+	}
+
+	select {
+	case conn.nawsKick <- struct{}{}:
+
+	default:
+	}
+}
+
+///////////////////////////////////////////////////////////////////////////////////////////////////
+
+func sendPendingNAWS(conn *Connection) {
+	pending := conn.nawsPending.Load()
+	if pending == nil {
+		return
+	}
+
+	conn.nawsNegotiationMutex.Lock()
+
+	defer conn.nawsNegotiationMutex.Unlock()
+
+	if conn.nawsPending.Load() != pending || conn.nawsLastSent.Load() == pending {
+		return
+	}
+
+	if sendNawsLocked(conn, pending.width, pending.height) {
+		conn.nawsLastSent.Store(pending)
 	}
 }
 
@@ -3861,12 +3902,17 @@ func sendNaws(conn *Connection, width, height uint32) {
 
 func kickNaws(conn *Connection, width, height uint32) {
 	conn.nawsPending.Store(&nawsSize{width: width, height: height})
+	signalPendingNAWS(conn)
+}
 
-	select {
-	case conn.nawsKick <- struct{}{}:
+///////////////////////////////////////////////////////////////////////////////////////////////////
 
-	default:
+func flushPendingNAWS(conn *Connection, width, height uint32) {
+	if width > 0 && height > 0 {
+		conn.nawsPending.CompareAndSwap(nil, &nawsSize{width: width, height: height})
 	}
+
+	signalPendingNAWS(conn)
 }
 
 ///////////////////////////////////////////////////////////////////////////////////////////////////
@@ -3880,12 +3926,7 @@ func nawsSender(conn *Connection) {
 			return
 
 		case <-conn.nawsKick:
-			sz := conn.nawsPending.Load()
-			if sz == nil {
-				continue
-			}
-
-			sendNaws(conn, sz.width, sz.height)
+			sendPendingNAWS(conn)
 		}
 	}
 }
@@ -4056,7 +4097,9 @@ func handleConn(rawConn net.Conn, edSigner, rsaSigner, ecdsaSigner ssh.Signer) {
 	sid := newSessionID(connections, &connectionsMutex)
 	defer func() {
 		connectionsMutex.Lock()
+
 		delete(reservedSessionIDs, sid)
+
 		connectionsMutex.Unlock()
 	}()
 
@@ -4599,6 +4642,18 @@ func dialDest(ctx context.Context, dest string, timeout time.Duration) (net.Conn
 	}
 
 	return conn, nil
+}
+
+///////////////////////////////////////////////////////////////////////////////////////////////////
+
+func closeRemoteConnectionOnce(remote net.Conn, closeOnce *sync.Once, connID string) {
+	closeOnce.Do(func() {
+		err := remote.Close()
+		if err != nil && !errors.Is(err, net.ErrClosed) {
+			log.Printf("%sError closing remote connection for %s: %v",
+				warnPrefix(), connID, err)
+		}
+	})
 }
 
 ///////////////////////////////////////////////////////////////////////////////////////////////////
@@ -5404,6 +5459,8 @@ func handleSession(ctx context.Context, conn *Connection, channel ssh.Channel,
 
 	telnetReader := bufio.NewReader(remote)
 
+	var remoteCloseOnce sync.Once
+
 	go func() {
 		defer recoverGoroutine("ctx-watcher")
 
@@ -5411,16 +5468,10 @@ func handleSession(ctx context.Context, conn *Connection, channel ssh.Channel,
 			<-ctx.Done()
 		}
 
-		_ = remote.Close()
+		closeRemoteConnectionOnce(remote, &remoteCloseOnce, conn.ID)
 	}()
 
-	defer func() {
-		err := remote.Close()
-		if err != nil {
-			log.Printf("%sError closing remote connection for %s: %v",
-				warnPrefix(), conn.ID, err)
-		}
-	}()
+	defer closeRemoteConnectionOnce(remote, &remoteCloseOnce, conn.ID)
 
 	negotiateTelnet(telnetReader, remote, channel, logwriter, conn)
 
@@ -5432,15 +5483,7 @@ func handleSession(ctx context.Context, conn *Connection, channel ssh.Channel,
 		height = sz.height
 	}
 
-	if conn.nawsActive.Load() && width > 0 && height > 0 {
-		conn.nawsPending.CompareAndSwap(nil, &nawsSize{width: width, height: height})
-
-		select {
-		case conn.nawsKick <- struct{}{}:
-
-		default:
-		}
-	}
+	flushPendingNAWS(conn, width, height)
 
 	var wg sync.WaitGroup
 	wg.Add(2)
@@ -5816,7 +5859,9 @@ func handleSession(ctx context.Context, conn *Connection, channel ssh.Channel,
 				}
 
 				connectionsMutex.Lock()
+
 				monitors := monitorChannelsForTargetLocked(connections, conn.ID)
+
 				connectionsMutex.Unlock()
 
 				if len(monitors) > 0 {
@@ -6045,6 +6090,7 @@ type telnetOptionState struct {
 
 func offerNAWS(conn *Connection) bool {
 	conn.nawsNegotiationMutex.Lock()
+
 	defer conn.nawsNegotiationMutex.Unlock()
 
 	if conn.nawsOffered {
@@ -6061,11 +6107,16 @@ func offerNAWS(conn *Connection) bool {
 
 func updateNAWSNegotiation(conn *Connection, command byte) (byte, bool) {
 	conn.nawsNegotiationMutex.Lock()
+
 	defer conn.nawsNegotiationMutex.Unlock()
 
 	switch command {
 	case TelcmdDO:
-		conn.nawsActive.Store(true)
+		wasActive := conn.nawsActive.Swap(true)
+
+		if !wasActive {
+			signalPendingNAWS(conn)
+		}
 
 		if !conn.nawsOffered {
 			conn.nawsOffered = true
@@ -6076,6 +6127,7 @@ func updateNAWSNegotiation(conn *Connection, command byte) (byte, bool) {
 
 	case TelcmdDONT:
 		conn.nawsActive.Store(false)
+		conn.nawsLastSent.Store(nil)
 
 		if conn.nawsOffered {
 			conn.nawsOffered = false
@@ -6338,9 +6390,14 @@ func negotiateTelnet(r *bufio.Reader, remote net.Conn, ch ssh.Channel, logw io.W
 							"[SENT SB "+optName(TeloptTTYPE)+" IS "+
 								sanitizeForLog(termType)+" IAC SE]", conn.userName)
 					} else {
-						sendIAC(conn, TelcmdWONT, TeloptTTYPE)
-						writeNegotiation(ch, logw,
-							"[SENT WONT "+optName(TeloptTTYPE)+"]", conn.userName)
+						ttypeState := telnetStates[TeloptTTYPE]
+						if ttypeState != nil && ttypeState.weWill {
+							ttypeState.weWill = false
+
+							sendIAC(conn, TelcmdWONT, TeloptTTYPE)
+							writeNegotiation(ch, logw,
+								"[SENT WONT "+optName(TeloptTTYPE)+"]", conn.userName)
+						}
 					}
 				}
 
@@ -6405,6 +6462,7 @@ func writeNegotiation(ch, logw io.Writer, line, username string) {
 
 func telnetWrite(conn *Connection, p []byte) (int, error) {
 	conn.telnetWriteMutex.Lock()
+
 	defer conn.telnetWriteMutex.Unlock()
 
 	remote := conn.telnetConn
@@ -6430,6 +6488,7 @@ func telnetWrite(conn *Connection, p []byte) (int, error) {
 
 func hasTelnetConn(conn *Connection) bool {
 	conn.telnetWriteMutex.Lock()
+
 	defer conn.telnetWriteMutex.Unlock()
 
 	return conn.telnetConn != nil
@@ -7415,7 +7474,9 @@ func startConsoleLogRolloverChecker() {
 			currentDate := now.Format("2006-01-02")
 
 			consoleLogMutex.Lock()
+
 			lastDate := lastLogDate
+
 			consoleLogMutex.Unlock()
 
 			if lastDate != currentDate {

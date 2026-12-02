@@ -37,7 +37,9 @@ func reopenConsoleLog() {
 	}
 
 	consoleLogMutex.Lock()
+
 	active := consoleLog != ""
+
 	consoleLogMutex.Unlock()
 
 	if !active {
@@ -74,6 +76,7 @@ func reopenConsoleLog() {
 
 func reopenConsoleLogOnce() error {
 	consoleLogMutex.Lock()
+
 	defer consoleLogMutex.Unlock()
 
 	if consoleLog == "" {
