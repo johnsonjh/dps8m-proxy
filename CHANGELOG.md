@@ -6,6 +6,8 @@
 # v1.2.21-dev
 
 * New Features & Improvements
+  * Added new IPv6 address support to mDNS service announcements.
+  * Improved TELNET NAWS state tracking and synchronization.
   * Added a configurable `--dial-timeout` option, defaulting to 30
     seconds, for TCP and UNIX-domain socket connections to the TELNET
     target.
@@ -30,6 +32,8 @@
   * Fixed an issue where an unreadable or invalid access-control list
     could result in configured IP restrictions not being enforced at
     initial startup.
+  * Fixed a potential race condition in session ID generation
+  * Removed the unnecessary `EnvironmentFile` from the systemd unit.
 * Dependency Updates
   * Updated [`ulikunitz/xz`](https://github.com/ulikunitz/xz)
     from `v0.5.17` to `v0.5.18`.
@@ -39,10 +43,12 @@
   * Added some regression tests covering access-control initialization
     and reload failures, connection limits and lifecycle management,
     timeout calculations, fragmented TELNET negotiation sequences,
-    monitor disconnections, terminal-type escaping, and the backend
-    target connection cancellation routines.
+    monitor disconnections, terminal-type escaping, TELNET backend
+    target connection cancellation routines, session ID assignment,
+    mDNS handling, and TELNET NAWS negotiation state transitions,
+    renegotiation, and window-size updates.
 * Documentation Updates
-  * Update comments in `fail2ban/jail.d/dps8m-proxy.conf` to note
+  * Updated comments in `fail2ban/jail.d/dps8m-proxy.conf` to note
     that the default configuration expects `--static-console-log`.
 
 # v1.2.20 (2026-11-23 05:59:50)

@@ -196,6 +196,7 @@ var (
 	backendDialTimeout               = defaultBackendDialTimeout
 	networksMutex                    sync.RWMutex
 	connections                      = make(map[string]*Connection)
+	reservedSessionIDs               = make(map[string]struct{})
 	shareableConnections             = make(map[string]*Connection)
 	connectionsMutex                 sync.Mutex
 	consoleLogFile                   *os.File
@@ -329,36 +330,38 @@ type targetEndpoint struct {
 ///////////////////////////////////////////////////////////////////////////////////////////////////
 
 type Connection struct {
-	totalMonitors       atomic.Uint64
-	cancelOnce          sync.Once
-	startTime           time.Time
-	lastActivityTime    atomic.Int64
-	telnetConn          net.Conn
-	telnetWriteMutex    sync.Mutex
-	cancelCtx           context.Context
-	channel             ssh.Channel
-	sshConn             *ssh.ServerConn
-	monitoredConnection *Connection
-	cancelFunc          context.CancelFunc
-	ID                  string
-	hostName            string
-	termType            atomic.Pointer[string]
-	target              atomic.Pointer[targetEndpoint]
-	reverseHost         atomic.Pointer[string]
-	nawsPending         atomic.Pointer[nawsSize]
-	nawsKick            chan struct{}
-	shareableUsername   string
-	userName            string
-	initialWindow       atomic.Pointer[nawsSize]
-	iconvDecoder        *encoding.Decoder
-	telnetStreamDecoder *telnetStreamDecoder
-	iconvEnabled        atomic.Bool
-	wasMonitored        atomic.Bool
-	nawsActive          atomic.Bool
-	monitoring          atomic.Bool
-	emacsKeymapEnabled  atomic.Bool
-	isDefaultTarget     bool
-	invalidShare        bool
+	totalMonitors        atomic.Uint64
+	cancelOnce           sync.Once
+	startTime            time.Time
+	lastActivityTime     atomic.Int64
+	telnetConn           net.Conn
+	telnetWriteMutex     sync.Mutex
+	nawsNegotiationMutex sync.Mutex
+	cancelCtx            context.Context
+	channel              ssh.Channel
+	sshConn              *ssh.ServerConn
+	monitoredConnection  *Connection
+	cancelFunc           context.CancelFunc
+	ID                   string
+	hostName             string
+	termType             atomic.Pointer[string]
+	target               atomic.Pointer[targetEndpoint]
+	reverseHost          atomic.Pointer[string]
+	nawsPending          atomic.Pointer[nawsSize]
+	nawsKick             chan struct{}
+	shareableUsername    string
+	userName             string
+	initialWindow        atomic.Pointer[nawsSize]
+	iconvDecoder         *encoding.Decoder
+	telnetStreamDecoder  *telnetStreamDecoder
+	iconvEnabled         atomic.Bool
+	wasMonitored         atomic.Bool
+	nawsOffered          bool
+	nawsActive           atomic.Bool
+	monitoring           atomic.Bool
+	emacsKeymapEnabled   atomic.Bool
+	isDefaultTarget      bool
+	invalidShare         bool
 }
 
 ///////////////////////////////////////////////////////////////////////////////////////////////////
@@ -1770,13 +1773,7 @@ func main() {
 			}()
 
 			if enableMDNS {
-				host, _, err := net.SplitHostPort(addr)
-				if err != nil {
-					log.Printf("%sError splitting host from address for mDNS: %v",
-						warnPrefix(), err)
-				} else {
-					announceMDNS(listener, host, altHosts, "_ssh._tcp", telnetHostPort)
-				}
+				announceMDNS(listener, altHosts, "_ssh._tcp", telnetHostPort)
 			}
 
 			acceptDelay := time.Duration(0)
@@ -3814,6 +3811,9 @@ func killAllConnections() {
 ///////////////////////////////////////////////////////////////////////////////////////////////////
 
 func sendNaws(conn *Connection, width, height uint32) {
+	conn.nawsNegotiationMutex.Lock()
+	defer conn.nawsNegotiationMutex.Unlock()
+
 	if !conn.nawsActive.Load() || !hasTelnetConn(conn) {
 		return
 	}
@@ -4052,6 +4052,12 @@ func handleConn(rawConn net.Conn, edSigner, rsaSigner, ecdsaSigner ssh.Signer) {
 	defer func() { _ = rawConn.Close() }()
 
 	sid := newSessionID(connections, &connectionsMutex)
+	defer func() {
+		connectionsMutex.Lock()
+		delete(reservedSessionIDs, sid)
+		connectionsMutex.Unlock()
+	}()
+
 	keyLog := []string{}
 
 	suppressLogs := gracefulShutdownMode.Load() || denyNewConnectionsMode.Load()
@@ -4636,21 +4642,9 @@ func handleSession(ctx context.Context, conn *Connection, channel ssh.Channel,
 
 							conn.initialWindow.Store(&nawsSize{width: width, height: height})
 
-							if hasTelnetConn(conn) {
-								nawsWill := []byte{TelcmdIAC, TelcmdWILL, TeloptNAWS}
-
-								if debugNegotiation {
-									log.Printf("%sDEBUG: offering NAWS to TELNET target for %s",
-										blueDotPrefix(), conn.ID)
-								}
-
-								_, err := telnetWrite(conn, nawsWill)
-								if err != nil {
-									log.Printf(
-										"%sError sending IAC WILL NAWS to TELNET target for %s: %v",
-										warnPrefix(), conn.ID, err,
-									)
-								}
+							if hasTelnetConn(conn) && offerNAWS(conn) && debugNegotiation {
+								log.Printf("%sDEBUG: offering NAWS to TELNET target for %s",
+									blueDotPrefix(), conn.ID)
 							}
 						}
 					} else if debugNegotiation {
@@ -6033,15 +6027,64 @@ func sendBanner(sshConn *ssh.ServerConn, ch ssh.Channel, conn *Connection) {
 
 ///////////////////////////////////////////////////////////////////////////////////////////////////
 
+type telnetOptionState struct {
+	weWill   bool
+	theyWill bool
+}
+
+///////////////////////////////////////////////////////////////////////////////////////////////////
+
+func offerNAWS(conn *Connection) bool {
+	conn.nawsNegotiationMutex.Lock()
+	defer conn.nawsNegotiationMutex.Unlock()
+
+	if conn.nawsOffered {
+		return false
+	}
+
+	conn.nawsOffered = true
+	sendIAC(conn, TelcmdWILL, TeloptNAWS)
+
+	return true
+}
+
+///////////////////////////////////////////////////////////////////////////////////////////////////
+
+func updateNAWSNegotiation(conn *Connection, command byte) (byte, bool) {
+	conn.nawsNegotiationMutex.Lock()
+	defer conn.nawsNegotiationMutex.Unlock()
+
+	switch command {
+	case TelcmdDO:
+		conn.nawsActive.Store(true)
+
+		if !conn.nawsOffered {
+			conn.nawsOffered = true
+			sendIAC(conn, TelcmdWILL, TeloptNAWS)
+
+			return TelcmdWILL, true
+		}
+
+	case TelcmdDONT:
+		conn.nawsActive.Store(false)
+
+		if conn.nawsOffered {
+			conn.nawsOffered = false
+			sendIAC(conn, TelcmdWONT, TeloptNAWS)
+
+			return TelcmdWONT, true
+		}
+	}
+
+	return 0, false
+}
+
+///////////////////////////////////////////////////////////////////////////////////////////////////
+
 func negotiateTelnet(r *bufio.Reader, remote net.Conn, ch ssh.Channel, logw io.Writer,
 	conn *Connection,
 ) {
-	type telnetState struct {
-		weWill   bool
-		theyWill bool
-	}
-
-	telnetStates := make(map[byte]*telnetState)
+	telnetStates := make(map[byte]*telnetOptionState)
 
 	supportedOptions := map[byte]bool{
 		TeloptBinary:          true,
@@ -6058,13 +6101,21 @@ func negotiateTelnet(r *bufio.Reader, remote net.Conn, ch ssh.Channel, logw io.W
 				continue
 			}
 
-			state := &telnetState{weWill: true}
+			state := &telnetOptionState{weWill: true}
 			telnetStates[opt] = state
 
-			sendIAC(conn, TelcmdWILL, opt)
-			writeNegotiation(ch, logw,
-				"[SENT "+cmdName(TelcmdWILL)+" "+optName(opt)+"]",
-				conn.userName)
+			if opt == TeloptNAWS {
+				if offerNAWS(conn) {
+					writeNegotiation(ch, logw,
+						"[SENT "+cmdName(TelcmdWILL)+" "+optName(opt)+"]",
+						conn.userName)
+				}
+			} else {
+				sendIAC(conn, TelcmdWILL, opt)
+				writeNegotiation(ch, logw,
+					"[SENT "+cmdName(TelcmdWILL)+" "+optName(opt)+"]",
+					conn.userName)
+			}
 
 			if opt == TeloptBinary || opt == TeloptSuppressGoAhead {
 				state.weWill = true
@@ -6127,7 +6178,7 @@ func negotiateTelnet(r *bufio.Reader, remote net.Conn, ch ssh.Channel, logw io.W
 
 				state, ok := telnetStates[opt]
 				if !ok {
-					state = &telnetState{}
+					state = &telnetOptionState{}
 					telnetStates[opt] = state
 				}
 
@@ -6161,19 +6212,21 @@ func negotiateTelnet(r *bufio.Reader, remote net.Conn, ch ssh.Channel, logw io.W
 
 				case TelcmdDO:
 					if opt == TeloptNAWS { //nolint:gocritic
-						if !conn.nawsActive.Load() {
-							conn.nawsActive.Store(true)
+						wasActive := conn.nawsActive.Load()
+						response, sendResponse := updateNAWSNegotiation(conn, TelcmdDO)
 
+						if !wasActive {
 							if debugNegotiation {
 								log.Printf("%sDEBUG: NAWS activated for %s",
 									blueDotPrefix(), conn.ID)
 							}
 						}
 
-						sendIAC(conn, TelcmdWILL, opt)
-						writeNegotiation(ch, logw,
-							"[SENT "+cmdName(TelcmdWILL)+" "+optName(opt)+"]",
-							conn.userName)
+						if sendResponse {
+							writeNegotiation(ch, logw,
+								"[SENT "+cmdName(response)+" "+optName(opt)+"]",
+								conn.userName)
+						}
 					} else if supportedOptions[opt] {
 						if !state.weWill {
 							state.weWill = true
@@ -6191,7 +6244,15 @@ func negotiateTelnet(r *bufio.Reader, remote net.Conn, ch ssh.Channel, logw io.W
 					}
 
 				case TelcmdDONT:
-					if state.weWill {
+					if opt == TeloptNAWS {
+						response, sendResponse := updateNAWSNegotiation(conn, TelcmdDONT)
+
+						if sendResponse {
+							writeNegotiation(ch, logw,
+								"[SENT "+cmdName(response)+" "+optName(opt)+"]",
+								conn.userName)
+						}
+					} else if state.weWill {
 						state.weWill = false
 
 						sendIAC(conn, TelcmdWONT, opt)
@@ -7172,14 +7233,30 @@ func newSessionID(connections map[string]*Connection, mutex *sync.Mutex) string 
 
 		mutex.Lock()
 
-		_, exists := connections[id]
+		reserved := reserveSessionIDLocked(id, connections)
 
 		mutex.Unlock()
 
-		if !exists {
+		if reserved {
 			return id
 		}
 	}
+}
+
+///////////////////////////////////////////////////////////////////////////////////////////////////
+
+func reserveSessionIDLocked(id string, activeConnections map[string]*Connection) bool {
+	if _, exists := activeConnections[id]; exists {
+		return false
+	}
+
+	if _, exists := reservedSessionIDs[id]; exists {
+		return false
+	}
+
+	reservedSessionIDs[id] = struct{}{}
+
+	return true
 }
 
 ///////////////////////////////////////////////////////////////////////////////////////////////////

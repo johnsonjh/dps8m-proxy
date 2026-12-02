@@ -781,6 +781,7 @@ toolchain
 toolchains
 tunables
 uber
+unicast
 uptime
 username
 vendoring
@@ -791,6 +792,7 @@ websocket
 whitelist
 whitelisted
 whitesource
+wildcard
 workaround
 workflows
 xauth

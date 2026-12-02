@@ -922,8 +922,10 @@ func TestHandleConnClosesTransportAfterSessionHandlerReturns( //nolint:parallelt
 	connectionsMutex.Lock()
 	originalConnections := connections
 	originalShareableConnections := shareableConnections
+	originalReservations := reservedSessionIDs
 	connections = make(map[string]*Connection)
 	shareableConnections = make(map[string]*Connection)
+	reservedSessionIDs = make(map[string]struct{})
 	connectionsMutex.Unlock()
 
 	networksMutex.Lock()
@@ -952,6 +954,7 @@ func TestHandleConnClosesTransportAfterSessionHandlerReturns( //nolint:parallelt
 		connectionsMutex.Lock()
 		connections = originalConnections
 		shareableConnections = originalShareableConnections
+		reservedSessionIDs = originalReservations
 		connectionsMutex.Unlock()
 
 		networksMutex.Lock()
@@ -1046,6 +1049,17 @@ func TestHandleConnClosesTransportAfterSessionHandlerReturns( //nolint:parallelt
 
 	waitForConnectionMapCount(t, 1)
 
+	connectionsMutex.Lock()
+
+	activeReservationCount := len(reservedSessionIDs)
+
+	connectionsMutex.Unlock()
+
+	if activeReservationCount != 1 {
+		t.Fatalf("session ID reservations = %d while connection is active, want 1",
+			activeReservationCount)
+	}
+
 	channel, channelRequests, err := client.OpenChannel("session", nil)
 	if err != nil {
 		t.Fatalf("open SSH session channel: %v", err)
@@ -1071,11 +1085,12 @@ func TestHandleConnClosesTransportAfterSessionHandlerReturns( //nolint:parallelt
 	connectionsMutex.Lock()
 	activeConnections := len(connections)
 	shareableCount := len(shareableConnections)
+	reservedCount := len(reservedSessionIDs)
 	connectionsMutex.Unlock()
 
-	if activeConnections != 0 || shareableCount != 0 {
-		t.Fatalf("connection maps not cleaned: connections=%d shareable=%d",
-			activeConnections, shareableCount)
+	if activeConnections != 0 || shareableCount != 0 || reservedCount != 0 {
+		t.Fatalf("connection maps not cleaned: connections=%d shareable=%d reservations=%d",
+			activeConnections, shareableCount, reservedCount)
 	}
 }
 
@@ -1099,8 +1114,10 @@ func TestHandleConnTimesOutWaitingForFirstSessionChannel( //nolint:paralleltest,
 	connectionsMutex.Lock()
 	originalConnections := connections
 	originalShareableConnections := shareableConnections
+	originalReservations := reservedSessionIDs
 	connections = make(map[string]*Connection)
 	shareableConnections = make(map[string]*Connection)
+	reservedSessionIDs = make(map[string]struct{})
 	connectionsMutex.Unlock()
 
 	networksMutex.Lock()
@@ -1128,6 +1145,7 @@ func TestHandleConnTimesOutWaitingForFirstSessionChannel( //nolint:paralleltest,
 		connectionsMutex.Lock()
 		connections = originalConnections
 		shareableConnections = originalShareableConnections
+		reservedSessionIDs = originalReservations
 		connectionsMutex.Unlock()
 
 		networksMutex.Lock()
@@ -1228,11 +1246,14 @@ func TestHandleConnTimesOutWaitingForFirstSessionChannel( //nolint:paralleltest,
 	connectionsMutex.Lock()
 	activeConnections := len(connections)
 	shareableCount := len(shareableConnections)
+	reservedCount := len(reservedSessionIDs)
 	connectionsMutex.Unlock()
 
-	if activeConnections != 0 || shareableCount != 0 {
-		t.Fatalf("connection maps not cleaned after timeout: connections=%d shareable=%d",
-			activeConnections, shareableCount)
+	if activeConnections != 0 || shareableCount != 0 || reservedCount != 0 {
+		t.Fatalf(
+			"connection maps not cleaned post-timeout: connections=%d shareable=%d reservations=%d",
+			activeConnections, shareableCount, reservedCount,
+		)
 	}
 }
 
@@ -1258,7 +1279,9 @@ func TestHandleConnCleansUpDisconnectedMonitorSession( //nolint:paralleltest,tpa
 	connectionsMutex.Lock()
 	originalConnections := connections
 	originalShareableConnections := shareableConnections
+	originalReservations := reservedSessionIDs
 	connections = make(map[string]*Connection)
+	reservedSessionIDs = make(map[string]struct{})
 	shareableConnections = map[string]*Connection{
 		"proxy-monitor": {
 			ID:        "monitored-session",
@@ -1294,6 +1317,7 @@ func TestHandleConnCleansUpDisconnectedMonitorSession( //nolint:paralleltest,tpa
 		connectionsMutex.Lock()
 		connections = originalConnections
 		shareableConnections = originalShareableConnections
+		reservedSessionIDs = originalReservations
 		connectionsMutex.Unlock()
 
 		networksMutex.Lock()
@@ -1414,12 +1438,14 @@ func TestHandleConnCleansUpDisconnectedMonitorSession( //nolint:paralleltest,tpa
 
 	connectionsMutex.Lock()
 	activeConnections := len(connections)
+	reservedCount := len(reservedSessionIDs)
 	remainingShareable := shareableConnections["proxy-monitor"]
 	connectionsMutex.Unlock()
 
-	if activeConnections != 0 {
-		t.Fatalf("connection map contains %d entries after monitor teardown, want 0",
-			activeConnections)
+	if activeConnections != 0 || reservedCount != 0 {
+		t.Fatalf(
+			"connection bookkeeping unclean after monitor teardown: connections=%d reservations=%d",
+			activeConnections, reservedCount)
 	}
 
 	if remainingShareable == nil || remainingShareable.ID != "monitored-session" {
@@ -1468,6 +1494,435 @@ func TestMonitorChannelsForTargetSkipsUninitializedChannel( //nolint:paralleltes
 	if len(got) != 0 {
 		t.Fatalf("monitor channels = %d, want 0 before the session channel is initialized",
 			len(got))
+	}
+}
+
+///////////////////////////////////////////////////////////////////////////////////////////////////
+
+func TestNAWSNegotiationStateTransitions(t *testing.T) { //nolint:paralleltest,tparallel,nolintlint
+	conn := &Connection{}
+	recorder := &recordingNetConn{}
+	conn.telnetConn = recorder
+
+	assertLastWrite := func(label string, want []byte) {
+		t.Helper()
+
+		if len(recorder.writes) == 0 {
+			t.Fatalf("%s: no TELNET writes recorded", label)
+		}
+
+		got := recorder.writes[len(recorder.writes)-1]
+		if !bytes.Equal(got, want) {
+			t.Errorf("%s write = %v, want %v", label, got, want)
+		}
+	}
+
+	if !offerNAWS(conn) {
+		t.Fatal("initial NAWS offer was not sent")
+	}
+
+	if offerNAWS(conn) {
+		t.Fatal("duplicate initial NAWS offer was sent")
+	}
+
+	if got := len(recorder.writes); got != 1 {
+		t.Fatalf("initial NAWS offer writes = %d, want 1", got)
+	}
+
+	assertLastWrite("initial NAWS offer", []byte{TelcmdIAC, TelcmdWILL, TeloptNAWS})
+
+	response, sendResponse := updateNAWSNegotiation(conn, TelcmdDO)
+	if sendResponse {
+		t.Fatalf("initial DO response = %s, want no response because WILL was already offered",
+			cmdName(response))
+	}
+
+	if !conn.nawsActive.Load() {
+		t.Fatal("NAWS was not activated after DO")
+	}
+
+	writeCount := len(recorder.writes)
+
+	sendNaws(conn, 80, 24)
+
+	if got := len(recorder.writes); got != writeCount+1 {
+		t.Fatalf("NAWS writes after DO = %d, want %d", got, writeCount+1)
+	}
+
+	assertLastWrite("NAWS window update", []byte{
+		TelcmdIAC, TelcmdSB, TeloptNAWS, 0, 80, 0, 24, TelcmdIAC, TelcmdSE,
+	})
+
+	response, sendResponse = updateNAWSNegotiation(conn, TelcmdDONT)
+	if !sendResponse || response != TelcmdWONT {
+		t.Fatalf("DONT response = (%s, %t), want (WONT, true)",
+			cmdName(response), sendResponse)
+	}
+
+	assertLastWrite("DONT response", []byte{TelcmdIAC, TelcmdWONT, TeloptNAWS})
+
+	if conn.nawsActive.Load() {
+		t.Fatal("NAWS remained active after DONT")
+	}
+
+	writeCount = len(recorder.writes)
+
+	sendNaws(conn, 100, 40)
+
+	if got := len(recorder.writes); got != writeCount {
+		t.Fatalf("NAWS writes after DONT = %d, want no additional writes (count %d)",
+			got, writeCount)
+	}
+
+	response, sendResponse = updateNAWSNegotiation(conn, TelcmdDONT)
+	if sendResponse {
+		t.Fatalf("repeated DONT response = %s, want no response", cmdName(response))
+	}
+
+	response, sendResponse = updateNAWSNegotiation(conn, TelcmdDO)
+	if !sendResponse || response != TelcmdWILL {
+		t.Fatalf("renegotiation DO response = (%s, %t), want (WILL, true)",
+			cmdName(response), sendResponse)
+	}
+
+	assertLastWrite("renegotiation DO response", []byte{TelcmdIAC, TelcmdWILL, TeloptNAWS})
+
+	if !conn.nawsActive.Load() {
+		t.Fatal("NAWS was not reactivated after renegotiation DO")
+	}
+
+	response, sendResponse = updateNAWSNegotiation(conn, TelcmdDO)
+	if sendResponse {
+		t.Fatalf("repeated DO response = %s, want no response", cmdName(response))
+	}
+
+	response, sendResponse = updateNAWSNegotiation(conn, TelcmdDONT)
+	if !sendResponse || response != TelcmdWONT {
+		t.Fatalf("second DONT response = (%s, %t), want (WONT, true)",
+			cmdName(response), sendResponse)
+	}
+
+	assertLastWrite("second DONT response", []byte{TelcmdIAC, TelcmdWONT, TeloptNAWS})
+
+	if conn.nawsActive.Load() {
+		t.Fatal("NAWS remained active after second DONT")
+	}
+
+	if !offerNAWS(conn) {
+		t.Fatal("PTY-triggered NAWS re-offer was not sent after DONT")
+	}
+
+	assertLastWrite("PTY-triggered NAWS re-offer", []byte{TelcmdIAC, TelcmdWILL, TeloptNAWS})
+
+	response, sendResponse = updateNAWSNegotiation(conn, TelcmdDO)
+	if sendResponse {
+		t.Fatalf("DO after PTY-triggered offer response = %s, want no response",
+			cmdName(response))
+	}
+
+	if !conn.nawsActive.Load() {
+		t.Fatal("NAWS was not activated after PTY-triggered offer")
+	}
+}
+
+///////////////////////////////////////////////////////////////////////////////////////////////////
+
+func TestConcurrentNAWSOffersSendOnlyOnce(t *testing.T) { //nolint:paralleltest,tparallel,nolintlint
+	conn := &Connection{}
+	recorder := &recordingNetConn{}
+	conn.telnetConn = recorder
+
+	const count = 64
+
+	var offers atomic.Uint64
+
+	var wg sync.WaitGroup
+
+	for range count {
+		wg.Go(func() {
+			if offerNAWS(conn) {
+				offers.Add(1)
+			}
+		})
+	}
+
+	wg.Wait()
+
+	if got := offers.Load(); got != 1 {
+		t.Fatalf("successful concurrent NAWS offers = %d, want 1", got)
+	}
+
+	if len(recorder.writes) != 1 {
+		t.Fatalf("concurrent NAWS offer writes = %d, want 1", len(recorder.writes))
+	}
+}
+
+///////////////////////////////////////////////////////////////////////////////////////////////////
+
+type recordingNetConn struct {
+	writes [][]byte
+}
+
+///////////////////////////////////////////////////////////////////////////////////////////////////
+
+func (conn *recordingNetConn) Read([]byte) (int, error) {
+	return 0, io.EOF
+}
+
+///////////////////////////////////////////////////////////////////////////////////////////////////
+
+func (conn *recordingNetConn) Write(data []byte) (int, error) {
+	conn.writes = append(conn.writes, append([]byte(nil), data...))
+
+	return len(data), nil
+}
+
+///////////////////////////////////////////////////////////////////////////////////////////////////
+
+func (conn *recordingNetConn) Close() error {
+	return nil
+}
+
+///////////////////////////////////////////////////////////////////////////////////////////////////
+
+func (conn *recordingNetConn) LocalAddr() net.Addr {
+	return &net.TCPAddr{}
+}
+
+///////////////////////////////////////////////////////////////////////////////////////////////////
+
+func (conn *recordingNetConn) RemoteAddr() net.Addr {
+	return &net.TCPAddr{}
+}
+
+///////////////////////////////////////////////////////////////////////////////////////////////////
+
+func (conn *recordingNetConn) SetDeadline(time.Time) error {
+	return nil
+}
+
+///////////////////////////////////////////////////////////////////////////////////////////////////
+
+func (conn *recordingNetConn) SetReadDeadline(time.Time) error {
+	return nil
+}
+
+///////////////////////////////////////////////////////////////////////////////////////////////////
+
+func (conn *recordingNetConn) SetWriteDeadline(time.Time) error {
+	return nil
+}
+
+///////////////////////////////////////////////////////////////////////////////////////////////////
+
+func TestReserveSessionIDLocked(t *testing.T) { //nolint:paralleltest,tparallel,nolintlint
+	connectionsMutex.Lock()
+	originalReservations := reservedSessionIDs
+
+	reservedSessionIDs = make(map[string]struct{})
+	defer func() {
+		reservedSessionIDs = originalReservations
+		connectionsMutex.Unlock()
+	}()
+
+	activeConnections := map[string]*Connection{
+		"active1": {},
+	}
+
+	if reserveSessionIDLocked("active1", activeConnections) {
+		t.Fatal("reserved an ID already present in the active connection map")
+	}
+
+	if !reserveSessionIDLocked("reserved", activeConnections) {
+		t.Fatal("failed to reserve an unused session ID")
+	}
+
+	if reserveSessionIDLocked("reserved", activeConnections) {
+		t.Fatal("reserved the same session ID twice")
+	}
+
+	delete(reservedSessionIDs, "reserved")
+
+	if !reserveSessionIDLocked("reserved", activeConnections) {
+		t.Fatal("failed to reserve an ID after its previous reservation was released")
+	}
+}
+
+///////////////////////////////////////////////////////////////////////////////////////////////////
+
+func TestNewSessionIDReservationsAreUniqueConcurrently( //nolint:paralleltest,tparallel,nolintlint
+	t *testing.T,
+) {
+	connectionsMutex.Lock()
+	originalReservations := reservedSessionIDs
+	reservedSessionIDs = make(map[string]struct{})
+	connectionsMutex.Unlock()
+
+	defer func() {
+		connectionsMutex.Lock()
+		reservedSessionIDs = originalReservations
+		connectionsMutex.Unlock()
+	}()
+
+	const count = 256
+
+	activeConnections := make(map[string]*Connection)
+	ids := make(chan string, count)
+
+	var wg sync.WaitGroup
+
+	for range count {
+		wg.Go(func() {
+			ids <- newSessionID(activeConnections, &connectionsMutex)
+		})
+	}
+
+	wg.Wait()
+	close(ids)
+
+	seen := make(map[string]struct{}, count)
+	for id := range ids {
+		if _, exists := seen[id]; exists {
+			t.Fatalf("concurrent session ID reservation returned duplicate ID %q", id)
+		}
+
+		seen[id] = struct{}{}
+	}
+
+	if len(seen) != count {
+		t.Fatalf("reserved %d unique session IDs, want %d", len(seen), count)
+	}
+
+	connectionsMutex.Lock()
+	reservationCount := len(reservedSessionIDs)
+	connectionsMutex.Unlock()
+
+	if reservationCount != count {
+		t.Fatalf("session ID reservation map contains %d entries, want %d",
+			reservationCount, count)
+	}
+}
+
+///////////////////////////////////////////////////////////////////////////////////////////////////
+
+func TestSelectMDNSInterfaceAddresses(t *testing.T) { //nolint:paralleltest,tparallel,nolintlint
+	interfaces := []net.Interface{
+		{Index: 1, Name: "v4-only", Flags: net.FlagUp | net.FlagMulticast},
+		{Index: 2, Name: "dual-stack", Flags: net.FlagUp | net.FlagMulticast},
+		{Index: 3, Name: "v6-only", Flags: net.FlagUp | net.FlagMulticast},
+		{Index: 4, Name: "down", Flags: net.FlagMulticast},
+		{Index: 5, Name: "loopback", Flags: net.FlagUp | net.FlagLoopback | net.FlagMulticast},
+		{Index: 6, Name: "no-multicast", Flags: net.FlagUp},
+	}
+
+	interfaceAddresses := map[int][]net.IP{
+		1: {net.ParseIP("192.0.2.10"), net.ParseIP("169.254.1.10")},
+		2: {
+			net.ParseIP("192.0.2.20"),
+			net.ParseIP("2001:db8::20"),
+			net.ParseIP("fe80::20"),
+		},
+		3: {
+			net.ParseIP("2001:db8::30"),
+			net.ParseIP("fe80::30"),
+			net.ParseIP("fe80::20"),
+		},
+		4: {net.ParseIP("192.0.2.40")},
+		5: {net.ParseIP("192.0.2.50"), net.ParseIP("2001:db8::50")},
+		6: {net.ParseIP("192.0.2.60"), net.ParseIP("2001:db8::60")},
+	}
+
+	tests := []struct {
+		name         string
+		listenerAddr *net.TCPAddr
+		want         map[int][]string
+	}{
+		{
+			name:         "IPv4 wildcard selects IPv4 addresses from IPv4 and dual-stack interfaces",
+			listenerAddr: &net.TCPAddr{IP: net.IPv4zero, Port: 2222},
+			want: map[int][]string{
+				1: {"192.0.2.10", "169.254.1.10"},
+				2: {"192.0.2.20"},
+			},
+		},
+		{
+			name:         "IPv6 wildcard selects IPv6 addresses from dual-stack and IPv6-only interfaces",
+			listenerAddr: &net.TCPAddr{IP: net.IPv6unspecified, Port: 2222},
+			want: map[int][]string{
+				2: {"2001:db8::20", "fe80::20"}, //nolint:goconst,nolintlint
+				3: {"2001:db8::30", "fe80::30", "fe80::20"},
+			},
+		},
+		{
+			name:         "specific IPv4 listener advertises only its bound address",
+			listenerAddr: &net.TCPAddr{IP: net.ParseIP("192.0.2.20"), Port: 2222},
+			want: map[int][]string{
+				2: {"192.0.2.20"},
+			},
+		},
+		{
+			name:         "specific IPv4 link-local listener does not require an interface zone",
+			listenerAddr: &net.TCPAddr{IP: net.ParseIP("169.254.1.10"), Port: 2222},
+			want: map[int][]string{
+				1: {"169.254.1.10"},
+			},
+		},
+		{
+			name:         "specific IPv6 listener advertises only its bound address",
+			listenerAddr: &net.TCPAddr{IP: net.ParseIP("2001:db8::30"), Port: 2222},
+			want: map[int][]string{
+				3: {"2001:db8::30"},
+			},
+		},
+		{
+			name:         "link-local IPv6 listener is scoped to its named interface",
+			listenerAddr: &net.TCPAddr{IP: net.ParseIP("fe80::20"), Port: 2222, Zone: "dual-stack"},
+			want: map[int][]string{
+				2: {"fe80::20"},
+			},
+		},
+		{
+			name:         "link-local IPv6 listener is scoped to its numeric interface index",
+			listenerAddr: &net.TCPAddr{IP: net.ParseIP("fe80::20"), Port: 2222, Zone: "3"},
+			want: map[int][]string{
+				3: {"fe80::20"},
+			},
+		},
+		{
+			name:         "link-local IPv6 listener without a zone is not advertised",
+			listenerAddr: &net.TCPAddr{IP: net.ParseIP("fe80::20"), Port: 2222},
+			want:         map[int][]string{},
+		},
+	}
+
+	for _, tt := range tests { //nolint:paralleltest,tparallel,nolintlint
+		t.Run(tt.name, func(t *testing.T) {
+			got := selectMDNSInterfaceAddresses(tt.listenerAddr, interfaces, interfaceAddresses)
+
+			if len(got) != len(tt.want) {
+				t.Fatalf("selected %d interfaces, want %d", len(got), len(tt.want))
+			}
+
+			for _, selected := range got {
+				wantIPs, exists := tt.want[selected.iface.Index]
+				if !exists {
+					t.Errorf("unexpected interface selected: %s (%d)",
+						selected.iface.Name, selected.iface.Index)
+
+					continue
+				}
+
+				gotIPs := make([]string, 0, len(selected.ips))
+				for _, ip := range selected.ips {
+					gotIPs = append(gotIPs, ip.String())
+				}
+
+				if strings.Join(gotIPs, ",") != strings.Join(wantIPs, ",") {
+					t.Errorf("interface %s addresses = %v, want %v",
+						selected.iface.Name, gotIPs, wantIPs)
+				}
+			}
+		})
 	}
 }
 

@@ -18,7 +18,6 @@ import (
 	"log"
 	"net"
 	"os"
-	"slices"
 	"strconv"
 	"strings"
 
@@ -27,7 +26,119 @@ import (
 
 ///////////////////////////////////////////////////////////////////////////////////////////////////
 
-func announceMDNS(listener net.Listener, listenHost string, altHosts map[string]string,
+type mdnsInterfaceAddressSet struct {
+	iface *net.Interface
+	ips   []net.IP
+}
+
+///////////////////////////////////////////////////////////////////////////////////////////////////
+
+func normalizedMDNSIP(ip net.IP) net.IP {
+	if ipv4 := ip.To4(); ipv4 != nil {
+		return append(net.IP(nil), ipv4...)
+	}
+
+	if ipv6 := ip.To16(); ipv6 != nil {
+		return append(net.IP(nil), ipv6...)
+	}
+
+	return nil
+}
+
+///////////////////////////////////////////////////////////////////////////////////////////////////
+
+func mdnsInterfaceMatchesZone(iface net.Interface, zone string) bool {
+	return zone != "" &&
+		(iface.Name == zone || strconv.Itoa(iface.Index) == zone)
+}
+
+///////////////////////////////////////////////////////////////////////////////////////////////////
+
+func selectMDNSInterfaceAddresses(listenerAddr *net.TCPAddr,
+	interfaces []net.Interface, interfaceAddresses map[int][]net.IP,
+) []mdnsInterfaceAddressSet {
+	if listenerAddr == nil || listenerAddr.IP == nil {
+		return nil
+	}
+
+	listenerIP := normalizedMDNSIP(listenerAddr.IP)
+	if listenerIP == nil || listenerIP.IsLoopback() || listenerIP.IsMulticast() {
+		return nil
+	}
+
+	wildcard := listenerIP.IsUnspecified()
+	listenerIPv4 := listenerIP.To4() != nil
+	linkLocalIPv6Listener := listenerIP.To4() == nil && listenerIP.IsLinkLocalUnicast()
+
+	if !wildcard && linkLocalIPv6Listener && listenerAddr.Zone == "" {
+		return nil
+	}
+
+	var selected []mdnsInterfaceAddressSet
+
+	for i := range interfaces {
+		iface := &interfaces[i]
+
+		if iface.Flags&net.FlagUp == 0 ||
+			iface.Flags&net.FlagLoopback != 0 ||
+			iface.Flags&net.FlagMulticast == 0 {
+			continue
+		}
+
+		if linkLocalIPv6Listener && !mdnsInterfaceMatchesZone(*iface, listenerAddr.Zone) {
+			continue
+		}
+
+		var ifaceIPs []net.IP
+
+		for _, rawIP := range interfaceAddresses[iface.Index] {
+			ip := normalizedMDNSIP(rawIP)
+			if ip == nil || ip.IsLoopback() || ip.IsUnspecified() || ip.IsMulticast() {
+				continue
+			}
+
+			if wildcard {
+				if (ip.To4() != nil) != listenerIPv4 {
+					continue
+				}
+			} else if !ip.Equal(listenerIP) {
+				continue
+			}
+
+			if ip.To4() == nil && ip.IsLinkLocalUnicast() && !wildcard &&
+				!mdnsInterfaceMatchesZone(*iface, listenerAddr.Zone) {
+				continue
+			}
+
+			duplicate := false
+
+			for _, existing := range ifaceIPs {
+				if existing.Equal(ip) {
+					duplicate = true
+
+					break
+				}
+			}
+
+			if !duplicate {
+				ifaceIPs = append(ifaceIPs, ip)
+			}
+		}
+
+		if len(ifaceIPs) > 0 {
+			selected = append(selected, mdnsInterfaceAddressSet{
+				iface: iface,
+				ips:   ifaceIPs,
+			})
+		}
+	}
+
+	return selected
+}
+
+///////////////////////////////////////////////////////////////////////////////////////////////////
+
+func announceMDNS(listener net.Listener, altHosts map[string]string,
 	service, defaultTarget string,
 ) {
 	laddr := listener.Addr()
@@ -38,19 +149,23 @@ func announceMDNS(listener net.Listener, listenHost string, altHosts map[string]
 		return
 	}
 
-	_, portStr, err := net.SplitHostPort(laddr.String())
-	if err != nil {
-		log.Printf("%sError parsing host for mDNS announcements: %s",
-			warnPrefix(), err)
+	tcpAddr, ok := laddr.(*net.TCPAddr)
+	if !ok || tcpAddr == nil || tcpAddr.IP == nil {
+		log.Printf("%sError: mDNS listener has unexpected address type %T",
+			warnPrefix(), laddr)
 
 		return
 	}
 
-	port, err := strconv.Atoi(portStr)
-	if err != nil {
-		log.Printf("%sError parsing port for mDNS announcements: %s",
-			warnPrefix(), err)
+	port := tcpAddr.Port
+	if port < 1 || port > 65535 {
+		log.Printf("%sError: invalid TCP port for mDNS announcement: %d",
+			warnPrefix(), port)
 
+		return
+	}
+
+	if tcpAddr.IP.IsLoopback() {
 		return
 	}
 
@@ -66,10 +181,6 @@ func announceMDNS(listener net.Listener, listenHost string, altHosts map[string]
 		hostname += "."
 	}
 
-	var targetInterfaces []*net.Interface
-
-	var advertiseIPs []net.IP
-
 	allInterfaces, err := net.Interfaces()
 	if err != nil {
 		log.Printf("%sError enumerating network interfaces for mDNS: %s",
@@ -78,91 +189,14 @@ func announceMDNS(listener net.Listener, listenHost string, altHosts map[string]
 		return
 	}
 
-	useAllInterfaces := false
+	interfaceAddresses := make(map[int][]net.IP, len(allInterfaces))
 
-	if listenHost == "0.0.0.0" || listenHost == "::" || listenHost == "" {
-		useAllInterfaces = true
-	} else {
-		ip := net.ParseIP(listenHost)
-		if ip != nil {
-			if ip.IsLoopback() {
-				return
-			}
-
-			advertiseIPs = append(advertiseIPs, ip)
-		} else {
-			ips, err := net.LookupIP(listenHost)
-			if err != nil {
-				log.Printf(
-					"%sError resolving \"%s\" for mDNS: %v - falling back to all interfaces",
-					warnPrefix(), listenHost, err,
-				)
-
-				useAllInterfaces = true
-			} else {
-				for _, resolvedIP := range ips {
-					if !resolvedIP.IsLoopback() {
-						advertiseIPs = append(advertiseIPs, resolvedIP)
-					}
-				}
-			}
+	for _, iface := range allInterfaces {
+		if iface.Flags&net.FlagUp == 0 ||
+			iface.Flags&net.FlagLoopback != 0 ||
+			iface.Flags&net.FlagMulticast == 0 {
+			continue
 		}
-	}
-
-	if useAllInterfaces {
-		for i, iface := range allInterfaces {
-			if (iface.Flags&net.FlagUp) != 0 &&
-				(iface.Flags&net.FlagLoopback) == 0 &&
-				(iface.Flags&net.FlagMulticast) != 0 {
-				targetInterfaces = append(targetInterfaces, &allInterfaces[i])
-			}
-		}
-	} else {
-		for i, iface := range allInterfaces {
-			if (iface.Flags&net.FlagUp) == 0 || (iface.Flags&net.FlagLoopback) != 0 {
-				continue
-			}
-
-			addrs, err := iface.Addrs()
-			if err != nil {
-				continue
-			}
-
-			for _, addr := range addrs {
-				var ip net.IP
-
-				ipnet, ok := addr.(*net.IPNet)
-				if ok {
-					ip = ipnet.IP
-				} else {
-					ipaddr, ok := addr.(*net.IPAddr)
-					if ok {
-						ip = ipaddr.IP
-					}
-				}
-
-				if ip == nil {
-					continue
-				}
-
-				if slices.ContainsFunc(advertiseIPs, ip.Equal) {
-					targetInterfaces = append(targetInterfaces, &allInterfaces[i])
-				}
-			}
-		}
-	}
-
-	if len(targetInterfaces) == 0 {
-		log.Printf("%sNo suitable interfaces found for mDNS announcement.",
-			warnPrefix())
-
-		return
-	}
-
-	var servers []*mdns.Server
-
-	for _, iface := range targetInterfaces {
-		var ifaceIPs []net.IP
 
 		addrs, err := iface.Addrs()
 		if err != nil {
@@ -183,24 +217,36 @@ func announceMDNS(listener net.Listener, listenHost string, altHosts map[string]
 				ip = v.IP
 			}
 
-			if ip != nil && !ip.IsLoopback() {
-				if ip.To4() != nil {
-					ifaceIPs = append(ifaceIPs, ip)
-				}
+			if ip != nil {
+				interfaceAddresses[iface.Index] = append(
+					interfaceAddresses[iface.Index], normalizedMDNSIP(ip),
+				)
 			}
 		}
+	}
 
-		if len(ifaceIPs) == 0 {
-			continue
-		}
+	targetInterfaces := selectMDNSInterfaceAddresses(
+		tcpAddr, allInterfaces, interfaceAddresses,
+	)
+	if len(targetInterfaces) == 0 {
+		log.Printf("%sNo suitable interfaces found for mDNS announcement.",
+			warnPrefix())
+
+		return
+	}
+
+	var servers []*mdns.Server
+
+	for _, target := range targetInterfaces {
+		iface := target.iface
+		ifaceIPs := target.ips
 
 		defaultTxt := []string{
 			"user=default",
 			"target=" + defaultTarget,
 		}
 
-		defaultInstance := fmt.Sprintf("default-%d",
-			port)
+		defaultInstance := fmt.Sprintf("default-%d", port)
 
 		defaultService, err := mdns.NewMDNSService(
 			defaultInstance, service, "local.", hostname, port, ifaceIPs, defaultTxt,
