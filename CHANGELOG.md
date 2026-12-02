@@ -15,7 +15,7 @@
     associated SSH connection or session terminates.
   * The SSH handshake, first-session-channel, and backend-dial timeouts
     respect applicable `--time-max` and `--time-def-max` limits.
-  * Improved terminal-type and log-field sanitization
+  * Improved terminal-type and log-field sanitization.
   * Corrected TELNET terminal-type (`TTYPE`) handling to properly
     escape IAC bytes in subnegotiation data.
   * Improved the monitor-session cleanup when the monitoring client
@@ -32,7 +32,7 @@
   * Fixed an issue where an unreadable or invalid access-control list
     could result in configured IP restrictions not being enforced at
     initial startup.
-  * Fixed a potential race condition in session ID generation
+  * Fixed a potential race condition in session ID generation.
   * Removed the unnecessary `EnvironmentFile` from the systemd unit.
   * Updated minimum Android version from 5.0 (API Level 21) to Android
     6.0 (API Level 23) due to updated Android NDK.
