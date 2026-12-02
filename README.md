@@ -125,7 +125,7 @@ A recent version of [Go](https://go.dev/) 🐹 is required to build
   arguments:
 
 ```plaintext
-DPS8M Proxy v1.2.21-dev (2026-Dec-01 g6023957) [linux/amd64]
+DPS8M Proxy v1.2.21-dev (2026-Dec-02 g7f58969) [linux/amd64]
 
 Usage for proxy:
 
@@ -345,7 +345,7 @@ are, hopefully, documented here:
   name and version of the Go toolchain used to build the software:
 
 ```plaintext
-DPS8M Proxy v1.2.21-dev (2026-Dec-01 g6023957) [linux/amd64]
+DPS8M Proxy v1.2.21-dev (2026-Dec-02 g7f58969) [linux/amd64]
 
 +===========================+=================================+
 | Component                 | Version                         |
@@ -648,13 +648,13 @@ predecessor (code statistics 📈 provided by
 <tbody><tr>
 <th>Go</th>
 <th>23</th>
-<th>13086</th>
-<th>2841</th>
-<th>797</th>
-<th>9448</th>
-<th>2242</th>
-<th>314677</th>
-<th>5515</th>
+<th>13664</th>
+<th>2976</th>
+<th>819</th>
+<th>9869</th>
+<th>2333</th>
+<th>331286</th>
+<th>5743</th>
 </tr><tr>
 <th>Shell</th>
 <th>4</th>
@@ -678,13 +678,13 @@ predecessor (code statistics 📈 provided by
 </tr><tr>
 <th>Makefile</th>
 <th>1</th>
-<th>636</th>
+<th>637</th>
 <th>91</th>
 <th>109</th>
-<th>436</th>
+<th>437</th>
 <th>196</th>
-<th>22596</th>
-<th>390</th>
+<th>22611</th>
+<th>391</th>
 </tr><tr>
 <th>Markdown</th>
 <th>1</th>
@@ -698,13 +698,13 @@ predecessor (code statistics 📈 provided by
 </tr><tr>
 <th>Systemd</th>
 <th>1</th>
-<th>216</th>
-<th>35</th>
+<th>214</th>
+<th>34</th>
 <th>116</th>
-<th>65</th>
+<th>64</th>
 <th>0</th>
-<th>7853</th>
-<th>141</th>
+<th>7804</th>
+<th>140</th>
 </tr><tr>
 <th>YAML</th>
 <th>1</th>
@@ -719,13 +719,13 @@ predecessor (code statistics 📈 provided by
 <tfoot><tr>
 <th>Total</th>
 <th>34</th>
-<th>15302</th>
-<th>3219</th>
-<th>1254</th>
-<th>10829</th>
-<th>2473</th>
-<th>399798</th>
-<th>6903</th>
+<th>15879</th>
+<th>3353</th>
+<th>1276</th>
+<th>11250</th>
+<th>2564</th>
+<th>416373</th>
+<th>7131</th>
 </tr></tfoot></table>
 
 
