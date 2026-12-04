@@ -104,11 +104,6 @@ User=dps8m-proxy
 WorkingDirectory=/home/dps8m-proxy
 Environment=HOME=/home/dps8m-proxy
 
-# /usr/local/etc/dps8m-proxy.conf contains command-line arguments to start the
-# proxy; one argument per line is acceptable, but all on a single line is OK
-
-EnvironmentFile=-/usr/local/etc/dps8m-proxy.conf
-
 # How long to wait for graceful shutdown before killing the process.  The
 # TimeoutStopSec should be a few seconds longer than the STOP_TIMEOUT
 # setting in case the proxy takes a second or two to compress logs, etc.
@@ -124,6 +119,9 @@ Restart=on-failure
 RestartSec=10s
 
 ###############################################################################
+
+# /usr/local/etc/dps8m-proxy.conf contains command-line arguments to start the
+# proxy; one argument per line is acceptable, but all on a single line is OK.
 
 ExecStart=/bin/sh -c '\
   tmux -2 -u new-session -d -s dps8m-proxy && \

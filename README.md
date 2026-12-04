@@ -125,7 +125,7 @@ A recent version of [Go](https://go.dev/) 🐹 is required to build
   arguments:
 
 ```plaintext
-DPS8M Proxy v1.2.20 (2026-Nov-23 g698d7a9) [linux/amd64]
+DPS8M Proxy v1.2.21-dev (2026-Dec-02 gf71bd76) [linux/amd64]
 
 Usage for proxy:
 
@@ -196,6 +196,10 @@ Usage for proxy:
   --time-max <duration>         Maximum connection link time allowed
   --time-def-max <duration>     Maximum connection link time allowed
                                     for only the default target
+  --dial-timeout <duration>     Maximum time to wait for the TELNET target
+                                    ("0" disables the timeout) (default 30s)
+  --max-connections <uint>      Maximum global concurrent SSH connections
+                                    (default 0, unlimited)
   --blacklist <string>          Enable blacklist [filename] (no default)
   --whitelist <string>          Enable whitelist [filename] (no default)
   --utc                         Use UTC (Coordinated Universal Time) for time
@@ -341,31 +345,31 @@ are, hopefully, documented here:
   name and version of the Go toolchain used to build the software:
 
 ```plaintext
-DPS8M Proxy v1.2.20 (2026-Nov-23 g698d7a9) [linux/amd64]
+DPS8M Proxy v1.2.21-dev (2026-Dec-02 gf71bd76) [linux/amd64]
 
-+===========================+=========+
-| Component                 | Version |
-+===========================+=========+
-| dps8m/proxy               | v1.2.20 |
-| arl/statsviz              | v0.8.2  |
-| google/gops               | v0.3.29 |
-| gorilla/websocket         | v1.5.3  |
-| hashicorp/mdns            | v1.0.7  |
-| klauspost/compress        | v1.20.5 |
-| miekg/dns                 | v1.1.73 |
-| sorairolake/lzip-go       | v0.3.8  |
-| spf13/pflag               | v1.1.0  |
-| ulikunitz/xz              | v0.5.17 |
-| go.etcd.io/bbolt          | v1.5.0  |
-| golang.org/x/crypto       | v0.59.0 |
-| golang.org/x/net          | v0.63.0 |
-| golang.org/x/sys          | v0.50.0 |
-| golang.org/x/term         | v0.48.0 |
-| golang.org/x/text         | v0.44.0 |
-| kernel.org/.../libcap/cap | v1.2.78 |
-| kernel.org/.../libcap/psx | v1.2.78 |
-| Go compiler (gc)          | v1.27.4 |
-+===========================+=========+
++===========================+=================================+
+| Component                 | Version                         |
++===========================+=================================+
+| dps8m/proxy               | v1.2.21-dev                     |
+| arl/statsviz              | v0.8.2                          |
+| google/gops               | v0.3.29                         |
+| gorilla/websocket         | v1.5.4* (2025-Mar-19, ge064f32) |
+| hashicorp/mdns            | v1.0.7                          |
+| klauspost/compress        | v1.20.5                         |
+| miekg/dns                 | v1.1.74                         |
+| sorairolake/lzip-go       | v0.3.8                          |
+| spf13/pflag               | v1.1.0                          |
+| ulikunitz/xz              | v0.5.18                         |
+| go.etcd.io/bbolt          | v1.5.0                          |
+| golang.org/x/crypto       | v0.59.0                         |
+| golang.org/x/net          | v0.63.0                         |
+| golang.org/x/sys          | v0.50.0                         |
+| golang.org/x/term         | v0.48.0                         |
+| golang.org/x/text         | v0.44.0                         |
+| kernel.org/.../libcap/cap | v1.2.78                         |
+| kernel.org/.../libcap/psx | v1.2.78                         |
+| Go compiler (gc)          | v1.27.4                         |
++===========================+=================================+
 ```
 
 * If you need to see additional details about the `proxy` binary,
@@ -643,44 +647,44 @@ predecessor (code statistics 📈 provided by
 </tr></thead>
 <tbody><tr>
 <th>Go</th>
-<th>22</th>
-<th>11218</th>
-<th>2397</th>
-<th>730</th>
-<th>8091</th>
-<th>1918</th>
-<th>265697</th>
-<th>4868</th>
+<th>23</th>
+<th>14229</th>
+<th>3168</th>
+<th>843</th>
+<th>10218</th>
+<th>2383</th>
+<th>343288</th>
+<th>5938</th>
 </tr><tr>
 <th>Shell</th>
 <th>4</th>
-<th>486</th>
+<th>488</th>
 <th>100</th>
-<th>159</th>
+<th>161</th>
 <th>227</th>
 <th>35</th>
-<th>14600</th>
-<th>222</th>
+<th>14766</th>
+<th>224</th>
 </tr><tr>
 <th>INI</th>
 <th>3</th>
-<th>97</th>
-<th>8</th>
-<th>59</th>
+<th>101</th>
+<th>10</th>
+<th>61</th>
 <th>30</th>
 <th>0</th>
-<th>3417</th>
-<th>54</th>
+<th>3574</th>
+<th>55</th>
 </tr><tr>
 <th>Makefile</th>
 <th>1</th>
-<th>636</th>
+<th>637</th>
 <th>91</th>
 <th>109</th>
-<th>436</th>
+<th>437</th>
 <th>196</th>
-<th>22596</th>
-<th>390</th>
+<th>22611</th>
+<th>391</th>
 </tr><tr>
 <th>Markdown</th>
 <th>1</th>
@@ -689,18 +693,18 @@ predecessor (code statistics 📈 provided by
 <th>0</th>
 <th>553</th>
 <th>0</th>
-<th>31986</th>
+<th>32001</th>
 <th>540</th>
 </tr><tr>
 <th>Systemd</th>
 <th>1</th>
-<th>216</th>
-<th>35</th>
+<th>214</th>
+<th>34</th>
 <th>116</th>
-<th>65</th>
+<th>64</th>
 <th>0</th>
-<th>7853</th>
-<th>141</th>
+<th>7804</th>
+<th>140</th>
 </tr><tr>
 <th>YAML</th>
 <th>1</th>
@@ -709,19 +713,19 @@ predecessor (code statistics 📈 provided by
 <th>10</th>
 <th>70</th>
 <th>0</th>
-<th>4331</th>
+<th>4344</th>
 <th>77</th>
 </tr></tbody>
 <tfoot><tr>
 <th>Total</th>
-<th>33</th>
-<th>13428</th>
-<th>2773</th>
-<th>1183</th>
-<th>9472</th>
-<th>2149</th>
-<th>350480</th>
-<th>6253</th>
+<th>34</th>
+<th>16444</th>
+<th>3545</th>
+<th>1300</th>
+<th>11599</th>
+<th>2614</th>
+<th>428388</th>
+<th>7326</th>
 </tr></tfoot></table>
 
 
@@ -881,5 +885,5 @@ eval: (setq-local display-fill-column-indicator-column 72)
 eval: (display-fill-column-indicator-mode 1)
 End:
 -->
-<!-- vim: set ft=markdown expandtab cc=72 : -->
+<!-- vim: set ft=markdown expandtab cc=72 conceallevel=0 : -->
 <!-- EOF -->

@@ -80,7 +80,9 @@ ${GO:?} mod tidy
 ${GO:?} get -u kernel.org/pub/linux/libs/security/libcap/psx@latest
 ${GO:?} mod tidy
 
-${GO:?} get -u github.com/gorilla/websocket@latest
+# pinning github.com/gorilla/websocket@v1.5.4-0.20250319132907-e064f32e3674
+# until the 1.5.4 release to fix a CVE govulncheck reports!
+${GO:?} get -u github.com/gorilla/websocket@v1.5.4-0.20250319132907-e064f32e3674
 ${GO:?} mod tidy
 
 ${GO:?} get -u github.com/miekg/dns@latest

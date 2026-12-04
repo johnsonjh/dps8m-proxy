@@ -23,7 +23,7 @@ require (
 	github.com/klauspost/compress v1.20.5
 	github.com/sorairolake/lzip-go v0.3.8
 	github.com/spf13/pflag v1.1.0
-	github.com/ulikunitz/xz v0.5.17
+	github.com/ulikunitz/xz v0.5.18
 	go.etcd.io/bbolt v1.5.0
 	go.uber.org/goleak v1.3.1-0.20260915222441-b656bfda2fbf
 	golang.org/x/crypto v0.59.0
@@ -35,8 +35,8 @@ require (
 
 // Indirect dependencies
 require (
-	github.com/gorilla/websocket v1.5.3 // indirect
-	github.com/miekg/dns v1.1.73 // indirect
+	github.com/gorilla/websocket v1.5.4-0.20250319132907-e064f32e3674 // indirect
+	github.com/miekg/dns v1.1.74 // indirect
 	golang.org/x/net v0.63.0 // indirect
 	golang.org/x/tools v0.53.0 // indirect
 	kernel.org/pub/linux/libs/security/libcap/psx v1.2.78 // indirect

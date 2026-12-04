@@ -3,7 +3,70 @@
 <!-- SPDX-License-Identifier: MIT-0 -->
 <!-- scspell-id: 82d273a4-3902-11f1-a5f6-80ee73e9b8e7 -->
 
-# v1.2.20 (2026-11-23)
+# v1.2.21-dev
+
+* New Features & Improvements
+  * Added new IPv6 address support to mDNS service announcements.
+  * Improved TELNET NAWS state tracking and synchronization.
+  * Fixed a race in TELNET NAWS negotiation that could cause an initial
+    window-size update to be lost.
+  * Fixed connection listing function so an invalid monitor entry no
+    longer prevents other connections from being displayed.
+  * Prevented duplicate attempts to close the remote connection during
+    shutdown, avoiding spurious close warnings.
+  * Added a configurable `--dial-timeout` option, defaulting to 30
+    seconds, for TCP and UNIX-domain socket connections to the TELNET
+    target.
+  * Target connection attempts are now properly canceled when the
+    associated SSH connection or session terminates.
+  * The SSH handshake, first-session-channel, and backend-dial timeouts
+    respect applicable `--time-max` and `--time-def-max` limits.
+  * Improved terminal-type and log-field sanitization.
+  * Corrected TELNET terminal-type (`TTYPE`) handling to properly
+    escape IAC bytes in subnegotiation data.
+  * Fixed TELNET `TTYPE` negotiation state handling to prevent
+    redundant `WONT TTYPE` responses when the client reports an empty
+    terminal type.
+  * Improved the monitor-session cleanup when the monitoring client
+    unexpectedly disconnects or closes its session channel.
+  * Fixed TELNET negotiation parsing to correctly handle commands and
+    subnegotiations fragmented across multiple TCP reads.
+  * Improved overall connection cleanup.
+  * Improved SSH connection management to ensure that the SSH transport
+    is always closed and connection resources are released.
+  * Added a timeout for establishing the first SSH session channel
+    (after the SSH handshake).
+  * Added a new `--max-connections` option to limit the maximum number
+    of concurrent SSH connections.
+  * Fixed an issue where an unreadable or invalid access-control list
+    could result in configured IP restrictions not being enforced at
+    initial startup.
+  * Fixed a potential race condition in session ID generation.
+  * Removed the unnecessary `EnvironmentFile` from the systemd unit.
+  * Updated minimum Android version from 5.0 (API Level 21) to Android
+    6.0 (API Level 23) due to updated Android NDK.
+* Dependency Updates
+  * Updated [`ulikunitz/xz`](https://github.com/ulikunitz/xz)
+    from `v0.5.17` to `v0.5.18`.
+  * Updated [`gorilla/websocket`](https://github.com/gorilla/websocket)
+    from `v1.5.3` to `v1.5.4-0.20250319132907-e064f32e3674`.
+  * Updated [`miekg/dns`](https://github.com/miekg/dns)
+    from `v1.1.73` to `v1.1.74`.
+  * Updated the [Android NDK](https://developer.android.com/ndk/)
+    from `r30` to `r31-beta1`.
+* Testing Improvements
+  * Added some regression tests covering access-control initialization
+    and reload failures, connection limits and lifecycle management,
+    timeout calculations, fragmented TELNET negotiation sequences,
+    monitor disconnections, terminal-type escaping, TELNET backend
+    target connection cancellation routines, session ID assignment,
+    mDNS handling, and TELNET NAWS negotiation state transitions,
+    renegotiation, and window-size updates.
+* Documentation Updates
+  * Updated comments in `fail2ban/jail.d/dps8m-proxy.conf` to note
+    that the default configuration expects `--static-console-log`.
+
+# v1.2.20 (2026-11-23 05:59:50)
 
 * Dependency Updates
   * Updated [`x/net`](https://golang.org/x/net)
@@ -2167,5 +2230,5 @@ eval: (setq-local display-fill-column-indicator-column 72)
 eval: (display-fill-column-indicator-mode 1)
 End:
 -->
-<!-- vim: set ft=markdown expandtab cc=72 : -->
+<!-- vim: set ft=markdown expandtab cc=72 conceallevel=0 : -->
 <!-- EOF -->

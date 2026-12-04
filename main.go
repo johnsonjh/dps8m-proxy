@@ -47,6 +47,7 @@ import (
 	"sync/atomic"
 	"time"
 	_ "time/tzdata"
+	"unicode"
 	"unicode/utf8"
 
 	"github.com/arl/statsviz"
@@ -191,8 +192,11 @@ var (
 	altHosts                         = make(map[string]string)
 	blacklistedNetworks              []*net.IPNet
 	blacklistFile                    string
+	maxConnections                   uint64
+	backendDialTimeout               = defaultBackendDialTimeout
 	networksMutex                    sync.RWMutex
 	connections                      = make(map[string]*Connection)
+	reservedSessionIDs               = make(map[string]struct{})
 	shareableConnections             = make(map[string]*Connection)
 	connectionsMutex                 sync.Mutex
 	consoleLogFile                   *os.File
@@ -316,40 +320,59 @@ type nawsSize struct {
 	height uint32
 }
 
+///////////////////////////////////////////////////////////////////////////////////////////////////
+
 type targetEndpoint struct {
 	host string
 	port int32
 }
 
+///////////////////////////////////////////////////////////////////////////////////////////////////
+
 type Connection struct {
-	totalMonitors       atomic.Uint64
-	startTime           time.Time
-	lastActivityTime    atomic.Int64
-	telnetConn          net.Conn
-	telnetWriteMutex    sync.Mutex
-	cancelCtx           context.Context
-	channel             ssh.Channel
-	sshConn             *ssh.ServerConn
-	monitoredConnection *Connection
-	cancelFunc          context.CancelFunc
-	ID                  string
-	hostName            string
-	termType            atomic.Pointer[string]
-	target              atomic.Pointer[targetEndpoint]
-	reverseHost         atomic.Pointer[string]
-	nawsPending         atomic.Pointer[nawsSize]
-	nawsKick            chan struct{}
-	shareableUsername   string
-	userName            string
-	initialWindow       atomic.Pointer[nawsSize]
-	iconvDecoder        *encoding.Decoder
-	iconvEnabled        atomic.Bool
-	wasMonitored        atomic.Bool
-	nawsActive          atomic.Bool
-	monitoring          atomic.Bool
-	emacsKeymapEnabled  atomic.Bool
-	isDefaultTarget     bool
-	invalidShare        bool
+	totalMonitors        atomic.Uint64
+	cancelOnce           sync.Once
+	startTime            time.Time
+	lastActivityTime     atomic.Int64
+	telnetConn           net.Conn
+	telnetWriteMutex     sync.Mutex
+	nawsNegotiationMutex sync.Mutex
+	cancelCtx            context.Context
+	channel              ssh.Channel
+	sshConn              *ssh.ServerConn
+	monitoredConnection  *Connection
+	cancelFunc           context.CancelFunc
+	ID                   string
+	hostName             string
+	termType             atomic.Pointer[string]
+	target               atomic.Pointer[targetEndpoint]
+	reverseHost          atomic.Pointer[string]
+	nawsPending          atomic.Pointer[nawsSize]
+	nawsLastSent         atomic.Pointer[nawsSize]
+	nawsKick             chan struct{}
+	shareableUsername    string
+	userName             string
+	initialWindow        atomic.Pointer[nawsSize]
+	iconvDecoder         *encoding.Decoder
+	telnetStreamDecoder  *telnetStreamDecoder
+	iconvEnabled         atomic.Bool
+	wasMonitored         atomic.Bool
+	nawsOffered          bool
+	nawsActive           atomic.Bool
+	monitoring           atomic.Bool
+	emacsKeymapEnabled   atomic.Bool
+	isDefaultTarget      bool
+	invalidShare         bool
+}
+
+///////////////////////////////////////////////////////////////////////////////////////////////////
+
+func (conn *Connection) cancel() {
+	if conn == nil || conn.cancelFunc == nil {
+		return
+	}
+
+	conn.cancelOnce.Do(conn.cancelFunc)
 }
 
 ///////////////////////////////////////////////////////////////////////////////////////////////////
@@ -377,23 +400,56 @@ func sanitizeNonASCII(s string) string {
 ///////////////////////////////////////////////////////////////////////////////////////////////////
 
 func sanitizeForLog(s string) string {
-	if noSanitize {
-		return s
-	}
-
 	var b strings.Builder
 
 	b.Grow(len(s))
 
-	for _, r := range s {
-		if r >= 0x20 && r < 0x7F {
-			b.WriteRune(r)
-		} else {
-			b.WriteRune('?')
+	for i := 0; i < len(s); {
+		r, size := utf8.DecodeRuneInString(s[i:])
+
+		switch {
+		case unicode.IsControl(r):
+			b.WriteByte('?')
+		case noSanitize:
+			b.WriteString(s[i : i+size])
+		case r < utf8.RuneSelf:
+			b.WriteByte(s[i])
+		default:
+			b.WriteByte('?')
 		}
+
+		i += size
 	}
 
 	return b.String()
+}
+
+///////////////////////////////////////////////////////////////////////////////////////////////////
+
+func sanitizeTerminalType(s string) string {
+	if noSanitize {
+		return s
+	}
+
+	return sanitizeForLog(s)
+}
+
+///////////////////////////////////////////////////////////////////////////////////////////////////
+
+func encodeTelnetSubnegotiation(option, command byte, payload []byte) []byte {
+	data := make([]byte, 0, 4+len(payload)+2)
+	data = append(data, TelcmdIAC, TelcmdSB, option, command)
+
+	for _, b := range payload {
+		data = append(data, b)
+		if b == TelcmdIAC {
+			data = append(data, TelcmdIAC)
+		}
+	}
+
+	data = append(data, TelcmdIAC, TelcmdSE)
+
+	return data
 }
 
 ///////////////////////////////////////////////////////////////////////////////////////////////////
@@ -410,7 +466,8 @@ func atomicToggleBool(b *atomic.Bool) bool {
 ///////////////////////////////////////////////////////////////////////////////////////////////////
 
 func recoverGoroutine(label string) {
-	if r := recover(); r != nil {
+	r := recover()
+	if r != nil {
 		log.Printf("%sRecovered from panic in: %s: %v\n%s",
 			alertPrefix(), label, r, debug.Stack())
 	}
@@ -488,90 +545,256 @@ func naturalLess(s1, s2 string) bool {
 
 ///////////////////////////////////////////////////////////////////////////////////////////////////
 
-func decodeTelnetData(decoder *encoding.Decoder, fwd []byte) []byte {
-	if decoder == nil {
-		return fwd
+type telnetStreamDecoder struct {
+	decoder                  *encoding.Decoder
+	pendingIAC               bool
+	inSubnegotiation         bool
+	subnegotiationIAC        bool
+	negotiationOptionPending bool
+}
+
+///////////////////////////////////////////////////////////////////////////////////////////////////
+
+func (decoder *telnetStreamDecoder) Decode(data []byte) []byte {
+	if decoder == nil || decoder.decoder == nil || len(data) == 0 {
+		return data
 	}
 
-	var result []byte
+	result := make([]byte, 0, len(data))
 
-	i := 0
+	for i := 0; i < len(data); {
+		b := data[i]
+		i++
 
-	for i < len(fwd) {
-		if fwd[i] == TelcmdIAC {
-			if i+1 < len(fwd) {
-				cmd := fwd[i+1]
+		if decoder.inSubnegotiation {
+			if decoder.subnegotiationIAC {
+				result = append(result, TelcmdIAC, b)
+				decoder.subnegotiationIAC = false
 
-				switch cmd {
-				case TelcmdWILL, TelcmdWONT, TelcmdDO, TelcmdDONT:
-					result = append(result, fwd[i:i+3]...)
-					i += 3
-
-				case TelcmdSB:
-					foundSE := false
-
-					j := i + 2
-					for j < len(fwd)-1 {
-						if fwd[j] == TelcmdIAC {
-							if fwd[j+1] == TelcmdSE {
-								result = append(result, fwd[i:j+2]...)
-								i = j + 2
-								foundSE = true
-
-								break
-							}
-
-							j += 2
-
-							continue
-						}
-
-						j++
-					}
-
-					if !foundSE {
-						result = append(result, fwd[i:]...)
-						i = len(fwd)
-					}
-
-				case TelcmdIAC: // Escaped IAC
-					data := []byte{TelcmdIAC}
-
-					decoded, _, err := transform.Bytes(decoder, data)
-					if err == nil {
-						result = append(result, decoded...)
-					} else {
-						result = append(result, data...)
-					}
-
-					i += 2
-
-				default:
-					result = append(result, fwd[i:i+2]...)
-					i += 2
+				if b == TelcmdSE {
+					decoder.inSubnegotiation = false
 				}
-			} else {
-				result = append(result, fwd[i])
-				i++
-			}
-		} else {
-			start := i
-			for i < len(fwd) && fwd[i] != TelcmdIAC {
-				i++
+
+				continue
 			}
 
-			data := fwd[start:i]
-
-			decoded, _, err := transform.Bytes(decoder, data)
-			if err == nil {
-				result = append(result, decoded...)
+			if b == TelcmdIAC {
+				decoder.subnegotiationIAC = true
 			} else {
-				result = append(result, data...)
+				result = append(result, b)
 			}
+
+			continue
 		}
+
+		if decoder.negotiationOptionPending {
+			result = append(result, b)
+			decoder.negotiationOptionPending = false
+
+			continue
+		}
+
+		if decoder.pendingIAC {
+			decoder.pendingIAC = false
+
+			switch b {
+			case TelcmdWILL, TelcmdWONT, TelcmdDO, TelcmdDONT:
+				result = append(result, TelcmdIAC, b)
+				decoder.negotiationOptionPending = true
+
+			case TelcmdSB:
+				result = append(result, TelcmdIAC, b)
+				decoder.inSubnegotiation = true
+
+			case TelcmdIAC:
+				result = append(result, decoder.decodeText([]byte{TelcmdIAC})...)
+
+			default:
+				result = append(result, TelcmdIAC, b)
+			}
+
+			continue
+		}
+
+		if b == TelcmdIAC {
+			decoder.pendingIAC = true
+
+			continue
+		}
+
+		start := i - 1
+		for i < len(data) && data[i] != TelcmdIAC {
+			i++
+		}
+
+		result = append(result, decoder.decodeText(data[start:i])...)
 	}
 
 	return result
+}
+
+///////////////////////////////////////////////////////////////////////////////////////////////////
+
+func (decoder *telnetStreamDecoder) Flush() []byte {
+	if decoder == nil {
+		return nil
+	}
+
+	if decoder.pendingIAC || decoder.subnegotiationIAC {
+		decoder.pendingIAC = false
+		decoder.subnegotiationIAC = false
+
+		return []byte{TelcmdIAC}
+	}
+
+	return nil
+}
+
+///////////////////////////////////////////////////////////////////////////////////////////////////
+
+func (decoder *telnetStreamDecoder) decodeText(data []byte) []byte {
+	if decoder == nil || decoder.decoder == nil || len(data) == 0 {
+		return data
+	}
+
+	decoded, _, err := transform.Bytes(decoder.decoder, data)
+	if err != nil {
+		return data
+	}
+
+	return decoded
+}
+
+///////////////////////////////////////////////////////////////////////////////////////////////////
+
+const (
+	sshHandshakeTimeout       = 30 * time.Second
+	firstSessionTimeout       = 30 * time.Second
+	defaultBackendDialTimeout = 30 * time.Second
+)
+
+///////////////////////////////////////////////////////////////////////////////////////////////////
+
+func effectiveConnectionTimeMax(conn *Connection) time.Duration {
+	if conn == nil {
+		return timeMax
+	}
+
+	effectiveMax := timeMax
+	if conn.isDefaultTarget && timeDefMax > 0 {
+		effectiveMax = timeDefMax
+	}
+
+	return effectiveMax
+}
+
+///////////////////////////////////////////////////////////////////////////////////////////////////
+
+func boundedConnectionTimeout(conn *Connection, timeout time.Duration,
+	now time.Time,
+) time.Duration {
+	if timeout < 0 || conn == nil || conn.startTime.IsZero() {
+		return timeout
+	}
+
+	maxDuration := effectiveConnectionTimeMax(conn)
+	if maxDuration <= 0 {
+		return timeout
+	}
+
+	remaining := maxDuration - now.Sub(conn.startTime)
+	if remaining <= 0 {
+		return -time.Nanosecond
+	}
+
+	if timeout == 0 || remaining < timeout {
+		return remaining
+	}
+
+	return timeout
+}
+
+///////////////////////////////////////////////////////////////////////////////////////////////////
+
+func effectiveSSHHandshakeTimeout() time.Duration {
+	if timeMax > 0 && timeMax < sshHandshakeTimeout {
+		return timeMax
+	}
+
+	return sshHandshakeTimeout
+}
+
+///////////////////////////////////////////////////////////////////////////////////////////////////
+
+func ctxDone(ctx context.Context) <-chan struct{} {
+	if ctx == nil {
+		return nil
+	}
+
+	return ctx.Done()
+}
+
+///////////////////////////////////////////////////////////////////////////////////////////////////
+
+func contextUntilDone(parent context.Context,
+	done <-chan struct{},
+) (context.Context, context.CancelFunc) {
+	if parent == nil {
+		parent = context.Background()
+	}
+
+	ctx, cancel := context.WithCancel(parent)
+	if done == nil {
+		return ctx, cancel
+	}
+
+	select {
+	case <-done:
+		cancel()
+
+		return ctx, cancel
+
+	default:
+	}
+
+	go func() {
+		select {
+		case <-done:
+			cancel()
+
+		case <-ctx.Done():
+		}
+	}()
+
+	return ctx, cancel
+}
+
+///////////////////////////////////////////////////////////////////////////////////////////////////
+
+func reserveConnectionSlot(counter *atomic.Uint64, limit uint64) bool {
+	for {
+		current := counter.Load()
+		if current == ^uint64(0) || (limit > 0 && current >= limit) {
+			return false
+		}
+
+		if counter.CompareAndSwap(current, current+1) {
+			return true
+		}
+	}
+}
+
+///////////////////////////////////////////////////////////////////////////////////////////////////
+
+func releaseConnectionSlot() {
+	remaining := connectionsInFlight.Add(^uint64(0))
+	if remaining == 0 && gracefulShutdownMode.Load() {
+		shutdownOnce.Do(
+			func() {
+				close(shutdownSignal)
+			},
+		)
+	}
 }
 
 ///////////////////////////////////////////////////////////////////////////////////////////////////
@@ -976,6 +1199,16 @@ func init() { //nolint:gochecknoinits
 		"Maximum connection link time allowed\r\n"+
 			"    for only the default target")
 
+	pflag.DurationVar(&backendDialTimeout,
+		"dial-timeout", defaultBackendDialTimeout,
+		"Maximum time to wait for the TELNET target\r\n"+
+			"    (\"0\" disables the timeout)")
+
+	pflag.Uint64Var(&maxConnections,
+		"max-connections", 0,
+		"Maximum global concurrent SSH connections\r\n"+
+			"    (default 0, unlimited)")
+
 	pflag.StringVar(&blacklistFile,
 		"blacklist", "",
 		"Enable blacklist [filename] (no default)")
@@ -1113,6 +1346,10 @@ func validateTimeouts() error {
 
 	if timeDefMax < 0 {
 		return errors.New("--time-def-max cannot be negative")
+	}
+
+	if backendDialTimeout < 0 {
+		return errors.New("--dial-timeout cannot be negative")
 	}
 
 	if sshDelay < 0 {
@@ -1420,7 +1657,15 @@ func main() {
 		logDir = filepath.Clean(strings.TrimSpace(logDir))
 	}
 
-	reloadLists()
+	err = reloadLists()
+	if err != nil {
+		if enableGops {
+			gopsClose()
+		}
+
+		log.Fatalf("%sERROR: Failed to load initial access-control lists: %v",
+			errorPrefix(), err) // LINTED: Fatalf
+	}
 
 	if strings.Contains(telnetHostPort, "@") {
 		if isConsoleLogQuiet.Load() {
@@ -1530,13 +1775,7 @@ func main() {
 			}()
 
 			if enableMDNS {
-				host, _, err := net.SplitHostPort(addr)
-				if err != nil {
-					log.Printf("%sError splitting host from address for mDNS: %v",
-						warnPrefix(), err)
-				} else {
-					announceMDNS(listener, host, altHosts, "_ssh._tcp", telnetHostPort)
-				}
+				announceMDNS(listener, altHosts, "_ssh._tcp", telnetHostPort)
 			}
 
 			acceptDelay := time.Duration(0)
@@ -1573,6 +1812,22 @@ func main() {
 					if rawConn != nil {
 						_ = rawConn.Close()
 					}
+
+					continue
+				}
+
+				if !reserveConnectionSlot(&connectionsInFlight, maxConnections) {
+					log.Printf("%sREJECTED connection limit reached from %s",
+						redDotPrefix(), rawConn.RemoteAddr())
+					_ = rawConn.Close()
+
+					continue
+				}
+
+				if gracefulShutdownMode.Load() {
+					_ = rawConn.Close()
+
+					releaseConnectionSlot()
 
 					continue
 				}
@@ -1975,7 +2230,7 @@ func handleConsoleInput() {
 			}
 
 			if blacklistFile != "" || whitelistFile != "" {
-				reloadLists()
+				_ = reloadLists()
 			}
 
 		case "xyzzy": // :)
@@ -2544,7 +2799,7 @@ func immediateShutdown() {
 					conns,
 					connInfo{
 						channel:    conn.channel,
-						cancelFunc: conn.cancelFunc,
+						cancelFunc: conn.cancel,
 						sshConn:    conn.sshConn,
 						id:         conn.ID,
 						userName:   conn.userName,
@@ -2717,7 +2972,7 @@ func listConnections(truncate bool) {
 				log.Printf("%sInternal error: monitoring enabled but monitoredConnection is nil!",
 					warnPrefix())
 
-				return
+				continue
 			}
 
 			details = fmt.Sprintf("%s@%s -> %s",
@@ -2730,7 +2985,8 @@ func listConnections(truncate bool) {
 
 			var targetPort int
 
-			if t := conn.target.Load(); t != nil {
+			t := conn.target.Load()
+			if t != nil {
 				targetHost = t.host
 				targetPort = int(t.port)
 			}
@@ -2919,6 +3175,25 @@ func listConfiguration() {
 
 	updateMaxLength("Time Max: " + timeMaxStr)
 
+	dialTimeoutStr := "disabled"
+	if backendDialTimeout > 0 {
+		dialTimeoutStr = backendDialTimeout.String()
+		if timeMax > 0 || timeDefMax > 0 {
+			dialTimeoutStr += " (may be shortened by time-max/time-def-max)"
+		}
+	} else if timeMax > 0 || timeDefMax > 0 {
+		dialTimeoutStr += " (time-max/time-def-max may still apply)"
+	}
+
+	updateMaxLength("Backend Dial Timeout: " + dialTimeoutStr)
+
+	maxConnectionsStr := "unlimited"
+	if maxConnections > 0 {
+		maxConnectionsStr = strconv.FormatUint(maxConnections, 10)
+	}
+
+	updateMaxLength("Max Connections: " + maxConnectionsStr)
+
 	idleMaxStr := "disabled"
 
 	if idleMax > 0 {
@@ -2946,7 +3221,9 @@ func listConfiguration() {
 	updateMaxLength(s4)
 
 	consoleLogMutex.Lock()
+
 	clName := consoleLog
+
 	consoleLogMutex.Unlock()
 
 	if clName != "" {
@@ -3159,6 +3436,8 @@ func listConfiguration() {
 	b.WriteString(separator)
 
 	printRow(&b, "Time Max: "+timeMaxStr)
+	printRow(&b, "Backend Dial Timeout: "+dialTimeoutStr)
+	printRow(&b, "Max Connections: "+maxConnectionsStr)
 	printRow(&b, "Idle Max: "+idleMaxStr)
 
 	b.WriteString(separator)
@@ -3168,7 +3447,9 @@ func listConfiguration() {
 		noLog))
 
 	consoleLogMutex.Lock()
+
 	clName = consoleLog
+
 	consoleLogMutex.Unlock()
 
 	if clName != "" {
@@ -3269,7 +3550,7 @@ func listConfiguration() {
 
 ///////////////////////////////////////////////////////////////////////////////////////////////////
 
-func reloadLists() {
+func reloadLists() error {
 	var newBlacklistedNetworks []*net.IPNet
 
 	var newWhitelistedNetworks []*net.IPNet
@@ -3311,10 +3592,11 @@ func reloadLists() {
 				warnPrefix(), errMsg)
 		}
 
-		return
+		return errors.New(strings.Join(reloadErrors, "; "))
 	}
 
 	networksMutex.Lock()
+
 	defer networksMutex.Unlock()
 
 	if blacklistReloaded {
@@ -3350,6 +3632,8 @@ func reloadLists() {
 		log.Printf("%sBlacklist: Blacklisting all host by default\r\n",
 			alertPrefix())
 	}
+
+	return nil
 }
 
 ///////////////////////////////////////////////////////////////////////////////////////////////////
@@ -3534,18 +3818,16 @@ func killAllConnections() {
 
 ///////////////////////////////////////////////////////////////////////////////////////////////////
 
-func sendNaws(conn *Connection, width, height uint32) {
+func sendNawsLocked(conn *Connection, width, height uint32) bool {
 	if !conn.nawsActive.Load() || !hasTelnetConn(conn) {
-		return
+		return false
 	}
 
-	if width == 0 ||
-		width > 65535 {
+	if width == 0 || width > 65535 {
 		width = 1
 	}
 
-	if height == 0 ||
-		height > 65535 {
+	if height == 0 || height > 65535 {
 		height = 1
 	}
 
@@ -3573,6 +3855,46 @@ func sendNaws(conn *Connection, width, height uint32) {
 	if err != nil {
 		log.Printf("%sError sending NAWS to TELNET target for %s: %v",
 			warnPrefix(), conn.ID, err)
+
+		return false
+	}
+
+	return true
+}
+
+///////////////////////////////////////////////////////////////////////////////////////////////////
+
+func signalPendingNAWS(conn *Connection) {
+	pending := conn.nawsPending.Load()
+	if pending == nil || conn.nawsLastSent.Load() == pending {
+		return
+	}
+
+	select {
+	case conn.nawsKick <- struct{}{}:
+
+	default:
+	}
+}
+
+///////////////////////////////////////////////////////////////////////////////////////////////////
+
+func sendPendingNAWS(conn *Connection) {
+	pending := conn.nawsPending.Load()
+	if pending == nil {
+		return
+	}
+
+	conn.nawsNegotiationMutex.Lock()
+
+	defer conn.nawsNegotiationMutex.Unlock()
+
+	if conn.nawsPending.Load() != pending || conn.nawsLastSent.Load() == pending {
+		return
+	}
+
+	if sendNawsLocked(conn, pending.width, pending.height) {
+		conn.nawsLastSent.Store(pending)
 	}
 }
 
@@ -3580,12 +3902,17 @@ func sendNaws(conn *Connection, width, height uint32) {
 
 func kickNaws(conn *Connection, width, height uint32) {
 	conn.nawsPending.Store(&nawsSize{width: width, height: height})
+	signalPendingNAWS(conn)
+}
 
-	select {
-	case conn.nawsKick <- struct{}{}:
+///////////////////////////////////////////////////////////////////////////////////////////////////
 
-	default:
+func flushPendingNAWS(conn *Connection, width, height uint32) {
+	if width > 0 && height > 0 {
+		conn.nawsPending.CompareAndSwap(nil, &nawsSize{width: width, height: height})
 	}
+
+	signalPendingNAWS(conn)
 }
 
 ///////////////////////////////////////////////////////////////////////////////////////////////////
@@ -3599,12 +3926,7 @@ func nawsSender(conn *Connection) {
 			return
 
 		case <-conn.nawsKick:
-			sz := conn.nawsPending.Load()
-			if sz == nil {
-				continue
-			}
-
-			sendNaws(conn, sz.width, sz.height)
+			sendPendingNAWS(conn)
 		}
 	}
 }
@@ -3769,7 +4091,18 @@ func handleConn(rawConn net.Conn, edSigner, rsaSigner, ecdsaSigner ssh.Signer) {
 		return
 	}
 
+	defer releaseConnectionSlot()
+	defer func() { _ = rawConn.Close() }()
+
 	sid := newSessionID(connections, &connectionsMutex)
+	defer func() {
+		connectionsMutex.Lock()
+
+		delete(reservedSessionIDs, sid)
+
+		connectionsMutex.Unlock()
+	}()
+
 	keyLog := []string{}
 
 	suppressLogs := gracefulShutdownMode.Load() || denyNewConnectionsMode.Load()
@@ -3852,7 +4185,7 @@ func handleConn(rawConn net.Conn, edSigner, rsaSigner, ecdsaSigner ssh.Signer) {
 		_ = tcp.SetNoDelay(true)
 	}
 
-	_ = rawConn.SetDeadline(time.Now().Add(30 * time.Second))
+	_ = rawConn.SetDeadline(time.Now().Add(effectiveSSHHandshakeTimeout()))
 
 	sshConn, chans, reqs, err := ssh.NewServerConn(rawConn, config)
 
@@ -3965,6 +4298,68 @@ func handleConn(rawConn net.Conn, edSigner, rsaSigner, ecdsaSigner ssh.Signer) {
 		nawsKick:   make(chan struct{}, 1),
 	}
 
+	defer func() {
+		conn.cancel()
+
+		if !teardownInstalled {
+			return
+		}
+
+		connectionsMutex.Lock()
+
+		current, ok := connections[sid]
+		if ok && current == conn {
+			delete(connections, sid)
+		}
+
+		current, ok = shareableConnections[conn.shareableUsername]
+		if ok && current == conn {
+			delete(shareableConnections, conn.shareableUsername)
+		}
+
+		connectionsMutex.Unlock()
+
+		if conn.sshConn != nil {
+			err := conn.sshConn.Close()
+			if err != nil &&
+				!strings.Contains(err.Error(), "use of closed network connection") {
+				log.Printf("%sError closing SSH connection for %s: %v",
+					warnPrefix(), conn.ID, err)
+			}
+		}
+
+		const unknownHost = "<UNKNOWN>"
+
+		if !suppressLogs {
+			host, _, err := net.SplitHostPort(conn.hostName)
+			if err != nil {
+				log.Printf(
+					"%sTEARDOWN [%s] %s@"+unknownHost,
+					yellowDotPrefix(), sid,
+					func() string {
+						if conn.userName == "" {
+							return unknownHost
+						}
+
+						return conn.userName
+					}(),
+				)
+			} else {
+				log.Printf(
+					"%sTEARDOWN [%s] %s@%s",
+					yellowDotPrefix(), sid,
+					func() string {
+						if conn.userName == "" {
+							return unknownHost
+						}
+
+						return conn.userName
+					}(), host,
+				)
+			}
+		}
+	}()
+
 	conn.emacsKeymapEnabled.Store(keymapByDefault)
 	conn.lastActivityTime.Store(time.Now().UnixNano())
 
@@ -3972,6 +4367,9 @@ func handleConn(rawConn net.Conn, edSigner, rsaSigner, ecdsaSigner ssh.Signer) {
 		cm := findCharmap(iconv)
 		if cm != nil {
 			conn.iconvDecoder = cm.NewDecoder()
+			conn.telnetStreamDecoder = &telnetStreamDecoder{
+				decoder: conn.iconvDecoder,
+			}
 			conn.iconvEnabled.Store(true)
 		}
 	}
@@ -4009,83 +4407,12 @@ func handleConn(rawConn net.Conn, edSigner, rsaSigner, ecdsaSigner ssh.Signer) {
 		conn.invalidShare = true
 	}
 
-	connectionsInFlight.Add(1)
-
 	connections[sid] = conn
 	shareableConnections[conn.shareableUsername] = conn
 
 	currentLen := uint64(len(connections))
 
 	connectionsMutex.Unlock()
-
-	defer func() {
-		if !teardownInstalled {
-			return
-		}
-
-		conn.cancelFunc()
-
-		connectionsMutex.Lock()
-
-		sshConnSnapshot := conn.sshConn
-
-		delete(connections, sid)
-		delete(shareableConnections, conn.shareableUsername)
-
-		fireShutdown := connectionsInFlight.Add(^uint64(0)) == 0 &&
-			gracefulShutdownMode.Load()
-
-		connectionsMutex.Unlock()
-
-		if sshConnSnapshot != nil {
-			err := sshConnSnapshot.Close()
-			if err != nil {
-				if !strings.Contains(err.Error(), "use of closed network connection") {
-					log.Printf("%sError closing SSH connection for %s: %v",
-						warnPrefix(), conn.ID, err)
-				}
-			}
-		}
-
-		if fireShutdown {
-			shutdownOnce.Do(
-				func() {
-					close(shutdownSignal)
-				},
-			)
-		}
-
-		const unknownHost = "<UNKNOWN>"
-
-		if !suppressLogs {
-			host, _, err := net.SplitHostPort(conn.hostName)
-			if err != nil {
-				log.Printf(
-					"%sTEARDOWN [%s] %s@"+unknownHost,
-					yellowDotPrefix(), sid,
-					func() string {
-						if conn.userName == "" {
-							return unknownHost
-						}
-
-						return conn.userName
-					}(),
-				)
-			} else {
-				log.Printf(
-					"%sTEARDOWN [%s] %s@%s",
-					yellowDotPrefix(), sid,
-					func() string {
-						if conn.userName == "" {
-							return unknownHost
-						}
-
-						return conn.userName
-					}(), host,
-				)
-			}
-		}
-	}()
 
 	teardownInstalled = true
 
@@ -4176,48 +4503,81 @@ func handleConn(rawConn net.Conn, edSigner, rsaSigner, ecdsaSigner ssh.Signer) {
 
 	sessionAccepted := false
 
-	for newCh := range chans {
-		if newCh.ChannelType() != "session" {
-			err := newCh.Reject(
-				ssh.UnknownChannelType, "only session allowed",
-			)
-			if err != nil {
-				log.Printf("%sError rejecting channel: %v",
-					warnPrefix(), err)
+	sessionTimeout := time.NewTimer(boundedConnectionTimeout(
+		conn, firstSessionTimeout, time.Now(),
+	))
+	defer sessionTimeout.Stop()
+
+	timeoutC := sessionTimeout.C
+
+	var sessionDone <-chan struct{}
+
+	for {
+		select {
+		case <-timeoutC:
+			log.Printf("%sTEARDOWN [%s] %s (Timeout waiting for first session channel)",
+				yellowDotPrefix(), sid, remoteAddr)
+
+			return
+
+		case <-sessionDone:
+			return
+
+		case newCh, ok := <-chans:
+			if !ok {
+				return
 			}
 
-			continue
-		}
+			if newCh.ChannelType() != "session" {
+				err := newCh.Reject(
+					ssh.UnknownChannelType, "only session allowed",
+				)
+				if err != nil {
+					log.Printf("%sError rejecting channel: %v",
+						warnPrefix(), err)
+				}
 
-		if sessionAccepted {
-			log.Printf("%sRejecting extra session channel for [%s]",
-				warnPrefix(), sid)
-
-			err := newCh.Reject(
-				ssh.Prohibited, "only one session per connection",
-			)
-			if err != nil {
-				log.Printf("%sError rejecting extra session channel: %v",
-					warnPrefix(), err)
+				continue
 			}
 
-			continue
+			if sessionAccepted {
+				log.Printf("%sRejecting extra session channel for [%s]",
+					warnPrefix(), sid)
+
+				err := newCh.Reject(
+					ssh.Prohibited, "only one session per connection",
+				)
+				if err != nil {
+					log.Printf("%sError rejecting channel: %v",
+						warnPrefix(), err)
+				}
+
+				continue
+			}
+
+			ch, requests, err := newCh.Accept()
+			if err != nil {
+				continue
+			}
+
+			sessionAccepted = true
+			timeoutC = nil
+
+			connectionsMutex.Lock()
+
+			conn.channel = ch
+
+			connectionsMutex.Unlock()
+
+			done := make(chan struct{})
+			sessionDone = done
+
+			go func() {
+				defer close(done)
+
+				handleSession(conn.cancelCtx, conn, ch, requests, keyLog)
+			}()
 		}
-
-		ch, requests, err := newCh.Accept()
-		if err != nil {
-			continue
-		}
-
-		sessionAccepted = true
-
-		connectionsMutex.Lock()
-
-		conn.channel = ch
-
-		connectionsMutex.Unlock()
-
-		go handleSession(conn.cancelCtx, conn, ch, requests, keyLog)
 	}
 }
 
@@ -4250,24 +4610,50 @@ func parseHostPort(hostPort string) (string, int, error) {
 
 ///////////////////////////////////////////////////////////////////////////////////////////////////
 
-func dialDest(dest string) (net.Conn, error) {
-	if isUnixSocket(dest) {
-		conn, err := net.Dial("unix", dest)
-		if err != nil {
-			return nil, fmt.Errorf("failed to dial UNIX domain socket: %w",
-				err)
-		}
-
-		return conn, nil
+func dialDest(ctx context.Context, dest string, timeout time.Duration) (net.Conn, error) {
+	if ctx == nil {
+		ctx = context.Background()
 	}
 
-	conn, err := net.Dial("tcp", dest)
+	if timeout < 0 {
+		return nil, context.DeadlineExceeded
+	}
+
+	dialCtx := ctx
+
+	cancel := func() {}
+	if timeout > 0 {
+		dialCtx, cancel = context.WithTimeout(ctx, timeout)
+	}
+	defer cancel()
+
+	network := "tcp"
+	if isUnixSocket(dest) {
+		network = "unix"
+	}
+
+	conn, err := (&net.Dialer{}).DialContext(dialCtx, network, dest)
 	if err != nil {
-		return nil, fmt.Errorf("failed to dial TCP socket: %w",
-			err)
+		if network == "unix" {
+			return nil, fmt.Errorf("failed to dial UNIX domain socket: %w", err)
+		}
+
+		return nil, fmt.Errorf("failed to dial TCP socket: %w", err)
 	}
 
 	return conn, nil
+}
+
+///////////////////////////////////////////////////////////////////////////////////////////////////
+
+func closeRemoteConnectionOnce(remote net.Conn, closeOnce *sync.Once, connID string) {
+	closeOnce.Do(func() {
+		err := remote.Close()
+		if err != nil && !errors.Is(err, net.ErrClosed) {
+			log.Printf("%sError closing remote connection for %s: %v",
+				warnPrefix(), connID, err)
+		}
+	})
 }
 
 ///////////////////////////////////////////////////////////////////////////////////////////////////
@@ -4280,8 +4666,10 @@ func handleSession(ctx context.Context, conn *Connection, channel ssh.Channel,
 	suppressLogs := gracefulShutdownMode.Load() || denyNewConnectionsMode.Load()
 
 	sessionStarted := make(chan bool, 1)
+	requestsDone := make(chan struct{})
 
 	go func() {
+		defer close(requestsDone)
 		defer recoverGoroutine("handleSession SSH request loop")
 
 		if debugNegotiation {
@@ -4303,7 +4691,7 @@ func handleSession(ctx context.Context, conn *Connection, channel ssh.Channel,
 
 					if payloadLen >= 4+uint64(termLen) {
 						termLenInt := int(termLen)
-						term := sanitizeForLog(string(req.Payload[4 : 4+termLenInt]))
+						term := sanitizeTerminalType(string(req.Payload[4 : 4+termLenInt]))
 						conn.termType.Store(&term)
 
 						if payloadLen >= 4+uint64(termLen)+8 {
@@ -4313,21 +4701,9 @@ func handleSession(ctx context.Context, conn *Connection, channel ssh.Channel,
 
 							conn.initialWindow.Store(&nawsSize{width: width, height: height})
 
-							if hasTelnetConn(conn) {
-								nawsWill := []byte{TelcmdIAC, TelcmdWILL, TeloptNAWS}
-
-								if debugNegotiation {
-									log.Printf("%sDEBUG: offering NAWS to TELNET target for %s",
-										blueDotPrefix(), conn.ID)
-								}
-
-								_, err := telnetWrite(conn, nawsWill)
-								if err != nil {
-									log.Printf(
-										"%sError sending IAC WILL NAWS to TELNET target for %s: %v",
-										warnPrefix(), conn.ID, err,
-									)
-								}
+							if hasTelnetConn(conn) && offerNAWS(conn) && debugNegotiation {
+								log.Printf("%sDEBUG: offering NAWS to TELNET target for %s",
+									blueDotPrefix(), conn.ID)
 							}
 						}
 					} else if debugNegotiation {
@@ -4509,7 +4885,13 @@ func handleSession(ctx context.Context, conn *Connection, channel ssh.Channel,
 		}
 	}()
 
+	ctx, sessionCancel := contextUntilDone(ctx, requestsDone)
+	defer sessionCancel()
+
 	select {
+	case <-requestsDone:
+		return
+
 	case proceed := <-sessionStarted:
 		if debugNegotiation {
 			log.Printf("%sDEBUG: session start signal received for %s (proceed=%v)",
@@ -4779,28 +5161,7 @@ func handleSession(ctx context.Context, conn *Connection, channel ssh.Channel,
 				greenDotPrefix(), conn.ID, conn.userName, monitoredConnectionID)
 		}
 
-		go func() {
-			defer recoverGoroutine("monitor Ctrl-] reader")
-
-			buf := make([]byte, 1)
-
-			for {
-				_, err := channel.Read(buf)
-				if err != nil {
-					return
-				}
-
-				if buf[0] == 0x1d { // Ctrl-]
-					err := channel.Close()
-					if err != nil {
-						log.Printf("%sError closing channel for %s: %v",
-							warnPrefix(), conn.ID, err)
-					}
-
-					return
-				}
-			}
-		}()
+		monitorReaderDone := watchMonitorInput(channel, conn.ID)
 
 		var monitoredDone <-chan struct{}
 
@@ -4814,12 +5175,12 @@ func handleSession(ctx context.Context, conn *Connection, channel ssh.Channel,
 			ownDone = ctx.Done()
 		}
 
-		if monitoredDone != nil || ownDone != nil {
-			select {
-			case <-monitoredDone:
+		select {
+		case <-monitorReaderDone:
 
-			case <-ownDone:
-			}
+		case <-monitoredDone:
+
+		case <-ownDone:
 		}
 
 		dur := time.Since(conn.startTime)
@@ -5047,7 +5408,20 @@ func handleSession(ctx context.Context, conn *Connection, channel ssh.Channel,
 
 	telnetConnectionsTotal.Add(1)
 
-	remote, err := dialDest(targetDest)
+	dialTimeout := boundedConnectionTimeout(conn, backendDialTimeout, time.Now())
+	remote, err := dialDest(ctx, targetDest, dialTimeout)
+
+	select {
+	case <-ctxDone(ctx):
+		if remote != nil {
+			_ = remote.Close()
+		}
+
+		return
+
+	default:
+	}
+
 	if err != nil {
 		telnetFailuresTotal.Add(1)
 
@@ -5085,6 +5459,8 @@ func handleSession(ctx context.Context, conn *Connection, channel ssh.Channel,
 
 	telnetReader := bufio.NewReader(remote)
 
+	var remoteCloseOnce sync.Once
+
 	go func() {
 		defer recoverGoroutine("ctx-watcher")
 
@@ -5092,34 +5468,22 @@ func handleSession(ctx context.Context, conn *Connection, channel ssh.Channel,
 			<-ctx.Done()
 		}
 
-		_ = remote.Close()
+		closeRemoteConnectionOnce(remote, &remoteCloseOnce, conn.ID)
 	}()
 
-	defer func() {
-		err := remote.Close()
-		if err != nil {
-			log.Printf("%sError closing remote connection for %s: %v",
-				warnPrefix(), conn.ID, err)
-		}
-	}()
+	defer closeRemoteConnectionOnce(remote, &remoteCloseOnce, conn.ID)
 
 	negotiateTelnet(telnetReader, remote, channel, logwriter, conn)
 
 	var width, height uint32
-	if sz := conn.initialWindow.Load(); sz != nil {
+
+	sz := conn.initialWindow.Load()
+	if sz != nil {
 		width = sz.width
 		height = sz.height
 	}
 
-	if conn.nawsActive.Load() && width > 0 && height > 0 {
-		conn.nawsPending.CompareAndSwap(nil, &nawsSize{width: width, height: height})
-
-		select {
-		case conn.nawsKick <- struct{}{}:
-
-		default:
-		}
-	}
+	flushPendingNAWS(conn, width, height)
 
 	var wg sync.WaitGroup
 	wg.Add(2)
@@ -5127,7 +5491,7 @@ func handleSession(ctx context.Context, conn *Connection, channel ssh.Channel,
 	go func() {
 		defer wg.Done()
 		defer recoverGoroutine("SSH-to-TELNET pump")
-		defer conn.cancelFunc()
+		defer conn.cancel()
 
 		var menuMode bool
 
@@ -5142,7 +5506,7 @@ func handleSession(ctx context.Context, conn *Connection, channel ssh.Channel,
 
 		go func() {
 			defer recoverGoroutine("SSH byte reader")
-			defer conn.cancelFunc()
+			defer conn.cancel()
 
 			var done <-chan struct{}
 			if ctx != nil {
@@ -5266,28 +5630,30 @@ func handleSession(ctx context.Context, conn *Connection, channel ssh.Channel,
 
 							escSequence = nil
 							escTimer = nil
-						} else if _,
-							isPrefix := emacsKeymapPrefixes[string(escSequence)]; isPrefix {
-							escTimer = time.After(50 * time.Millisecond)
 						} else {
-							m, err := telnetWrite(conn, escapeIACOutbound(escSequence))
-							if err != nil {
-								log.Printf("%sError writing to remote for %s: %v",
-									warnPrefix(), conn.ID, err)
+							_, isPrefix := emacsKeymapPrefixes[string(escSequence)]
+							if isPrefix {
+								escTimer = time.After(50 * time.Millisecond)
+							} else {
+								m, err := telnetWrite(conn, escapeIACOutbound(escSequence))
+								if err != nil {
+									log.Printf("%sError writing to remote for %s: %v",
+										warnPrefix(), conn.ID, err)
+								}
+
+								telnetOut.Add(uint64(m)) //nolint:gosec,nolintlint
+
+								trafficOutTotal.Add(uint64(m)) //nolint:gosec,nolintlint
+
+								_, err = logwriter.Write(escSequence)
+								if err != nil {
+									log.Printf("%sError writing to log for %s: %v",
+										warnPrefix(), conn.ID, err)
+								}
+
+								escSequence = nil
+								escTimer = nil
 							}
-
-							telnetOut.Add(uint64(m)) //nolint:gosec,nolintlint
-
-							trafficOutTotal.Add(uint64(m)) //nolint:gosec,nolintlint
-
-							_, err = logwriter.Write(escSequence)
-							if err != nil {
-								log.Printf("%sError writing to log for %s: %v",
-									warnPrefix(), conn.ID, err)
-							}
-
-							escSequence = nil
-							escTimer = nil
 						}
 					} else {
 						m, err := telnetWrite(conn, escapeIACOutbound(escSequence))
@@ -5362,7 +5728,7 @@ func handleSession(ctx context.Context, conn *Connection, channel ssh.Channel,
 	go func() {
 		defer wg.Done()
 		defer recoverGoroutine("TELNET-to-SSH pump")
-		defer conn.cancelFunc()
+		defer conn.cancel()
 
 		buf := make([]byte, 1024)
 
@@ -5396,6 +5762,17 @@ func handleSession(ctx context.Context, conn *Connection, channel ssh.Channel,
 					}
 
 					continue
+				}
+
+				if conn.iconvEnabled.Load() && conn.telnetStreamDecoder != nil {
+					tail := conn.telnetStreamDecoder.Flush()
+					if len(tail) > 0 {
+						_, writeErr := channel.Write(tail)
+						if writeErr != nil {
+							log.Printf("%sError flushing incomplete TELNET command for %s: %v",
+								warnPrefix(), conn.ID, writeErr)
+						}
+					}
 				}
 
 				dur := time.Since(start)
@@ -5469,8 +5846,8 @@ func handleSession(ctx context.Context, conn *Connection, channel ssh.Channel,
 					fwd = bytes.ReplaceAll(fwd, []byte{0}, []byte{})
 				}
 
-				if iconvActive {
-					fwd = decodeTelnetData(conn.iconvDecoder, fwd)
+				if iconvActive && conn.telnetStreamDecoder != nil {
+					fwd = conn.telnetStreamDecoder.Decode(fwd)
 				}
 
 				sshOut.Add(uint64(len(fwd)))
@@ -5481,23 +5858,10 @@ func handleSession(ctx context.Context, conn *Connection, channel ssh.Channel,
 						warnPrefix(), conn.ID, err)
 				}
 
-				var monitors []ssh.Channel
-
 				connectionsMutex.Lock()
-				for _, c := range connections {
-					if c.monitoring.Load() {
-						if c.monitoredConnection == nil {
-							log.Printf("%sError: monitoredConnection is nil for %s",
-								warnPrefix(), c.ID)
 
-							continue
-						}
+				monitors := monitorChannelsForTargetLocked(connections, conn.ID)
 
-						if c.monitoredConnection.ID == conn.ID {
-							monitors = append(monitors, c.channel)
-						}
-					}
-				}
 				connectionsMutex.Unlock()
 
 				if len(monitors) > 0 {
@@ -5512,6 +5876,10 @@ func handleSession(ctx context.Context, conn *Connection, channel ssh.Channel,
 						go func(ch ssh.Channel) {
 							defer mwg.Done()
 							defer recoverGoroutine("monitor fan-out")
+
+							if ch == nil {
+								return
+							}
 
 							writeDone := make(chan error, 1)
 
@@ -5578,6 +5946,70 @@ func handleSession(ctx context.Context, conn *Connection, channel ssh.Channel,
 
 ///////////////////////////////////////////////////////////////////////////////////////////////////
 
+func monitorChannelsForTargetLocked(conns map[string]*Connection, targetID string) []ssh.Channel {
+	var monitors []ssh.Channel
+
+	for _, monitor := range conns {
+		if monitor == nil || !monitor.monitoring.Load() {
+			continue
+		}
+
+		monitoredConnection := monitor.monitoredConnection
+		if monitoredConnection == nil {
+			log.Printf("%sError: monitoredConnection is nil for %s",
+				warnPrefix(), monitor.ID)
+
+			continue
+		}
+
+		if monitoredConnection.ID != targetID {
+			continue
+		}
+
+		channel := monitor.channel
+		if channel == nil {
+			continue
+		}
+
+		monitors = append(monitors, channel)
+	}
+
+	return monitors
+}
+
+///////////////////////////////////////////////////////////////////////////////////////////////////
+
+func watchMonitorInput(channel ssh.Channel, connID string) <-chan struct{} {
+	done := make(chan struct{})
+
+	go func() {
+		defer recoverGoroutine("monitor Ctrl-] reader")
+		defer close(done)
+
+		buf := make([]byte, 1)
+
+		for {
+			n, err := channel.Read(buf)
+			if n > 0 && buf[0] == 0x1d { // Ctrl-]
+				return
+			}
+
+			if err != nil {
+				if !errors.Is(err, io.EOF) {
+					log.Printf("%sMonitor input read failed for %s: %v",
+						warnPrefix(), connID, err)
+				}
+
+				return
+			}
+		}
+	}()
+
+	return done
+}
+
+///////////////////////////////////////////////////////////////////////////////////////////////////
+
 func sendBanner(sshConn *ssh.ServerConn, ch ssh.Channel, conn *Connection) {
 	if noBanner {
 		return
@@ -5599,7 +6031,8 @@ func sendBanner(sshConn *ssh.ServerConn, ch ssh.Channel, conn *Connection) {
 
 	var origin string
 
-	if p := conn.reverseHost.Load(); p != nil && *p != "" {
+	p := conn.reverseHost.Load()
+	if p != nil && *p != "" {
 		origin = fmt.Sprintf("%s [%s]",
 			*p, host)
 	} else {
@@ -5648,15 +6081,71 @@ func sendBanner(sshConn *ssh.ServerConn, ch ssh.Channel, conn *Connection) {
 
 ///////////////////////////////////////////////////////////////////////////////////////////////////
 
+type telnetOptionState struct {
+	weWill   bool
+	theyWill bool
+}
+
+///////////////////////////////////////////////////////////////////////////////////////////////////
+
+func offerNAWS(conn *Connection) bool {
+	conn.nawsNegotiationMutex.Lock()
+
+	defer conn.nawsNegotiationMutex.Unlock()
+
+	if conn.nawsOffered {
+		return false
+	}
+
+	conn.nawsOffered = true
+	sendIAC(conn, TelcmdWILL, TeloptNAWS)
+
+	return true
+}
+
+///////////////////////////////////////////////////////////////////////////////////////////////////
+
+func updateNAWSNegotiation(conn *Connection, command byte) (byte, bool) {
+	conn.nawsNegotiationMutex.Lock()
+
+	defer conn.nawsNegotiationMutex.Unlock()
+
+	switch command {
+	case TelcmdDO:
+		wasActive := conn.nawsActive.Swap(true)
+
+		if !wasActive {
+			signalPendingNAWS(conn)
+		}
+
+		if !conn.nawsOffered {
+			conn.nawsOffered = true
+			sendIAC(conn, TelcmdWILL, TeloptNAWS)
+
+			return TelcmdWILL, true
+		}
+
+	case TelcmdDONT:
+		conn.nawsActive.Store(false)
+		conn.nawsLastSent.Store(nil)
+
+		if conn.nawsOffered {
+			conn.nawsOffered = false
+			sendIAC(conn, TelcmdWONT, TeloptNAWS)
+
+			return TelcmdWONT, true
+		}
+	}
+
+	return 0, false
+}
+
+///////////////////////////////////////////////////////////////////////////////////////////////////
+
 func negotiateTelnet(r *bufio.Reader, remote net.Conn, ch ssh.Channel, logw io.Writer,
 	conn *Connection,
 ) {
-	type telnetState struct {
-		weWill   bool
-		theyWill bool
-	}
-
-	telnetStates := make(map[byte]*telnetState)
+	telnetStates := make(map[byte]*telnetOptionState)
 
 	supportedOptions := map[byte]bool{
 		TeloptBinary:          true,
@@ -5673,13 +6162,21 @@ func negotiateTelnet(r *bufio.Reader, remote net.Conn, ch ssh.Channel, logw io.W
 				continue
 			}
 
-			state := &telnetState{weWill: true}
+			state := &telnetOptionState{weWill: true}
 			telnetStates[opt] = state
 
-			sendIAC(conn, TelcmdWILL, opt)
-			writeNegotiation(ch, logw,
-				"[SENT "+cmdName(TelcmdWILL)+" "+optName(opt)+"]",
-				conn.userName)
+			if opt == TeloptNAWS {
+				if offerNAWS(conn) {
+					writeNegotiation(ch, logw,
+						"[SENT "+cmdName(TelcmdWILL)+" "+optName(opt)+"]",
+						conn.userName)
+				}
+			} else {
+				sendIAC(conn, TelcmdWILL, opt)
+				writeNegotiation(ch, logw,
+					"[SENT "+cmdName(TelcmdWILL)+" "+optName(opt)+"]",
+					conn.userName)
+			}
 
 			if opt == TeloptBinary || opt == TeloptSuppressGoAhead {
 				state.weWill = true
@@ -5742,7 +6239,7 @@ func negotiateTelnet(r *bufio.Reader, remote net.Conn, ch ssh.Channel, logw io.W
 
 				state, ok := telnetStates[opt]
 				if !ok {
-					state = &telnetState{}
+					state = &telnetOptionState{}
 					telnetStates[opt] = state
 				}
 
@@ -5776,19 +6273,21 @@ func negotiateTelnet(r *bufio.Reader, remote net.Conn, ch ssh.Channel, logw io.W
 
 				case TelcmdDO:
 					if opt == TeloptNAWS { //nolint:gocritic
-						if !conn.nawsActive.Load() {
-							conn.nawsActive.Store(true)
+						wasActive := conn.nawsActive.Load()
+						response, sendResponse := updateNAWSNegotiation(conn, TelcmdDO)
 
+						if !wasActive {
 							if debugNegotiation {
 								log.Printf("%sDEBUG: NAWS activated for %s",
 									blueDotPrefix(), conn.ID)
 							}
 						}
 
-						sendIAC(conn, TelcmdWILL, opt)
-						writeNegotiation(ch, logw,
-							"[SENT "+cmdName(TelcmdWILL)+" "+optName(opt)+"]",
-							conn.userName)
+						if sendResponse {
+							writeNegotiation(ch, logw,
+								"[SENT "+cmdName(response)+" "+optName(opt)+"]",
+								conn.userName)
+						}
 					} else if supportedOptions[opt] {
 						if !state.weWill {
 							state.weWill = true
@@ -5806,7 +6305,15 @@ func negotiateTelnet(r *bufio.Reader, remote net.Conn, ch ssh.Channel, logw io.W
 					}
 
 				case TelcmdDONT:
-					if state.weWill {
+					if opt == TeloptNAWS {
+						response, sendResponse := updateNAWSNegotiation(conn, TelcmdDONT)
+
+						if sendResponse {
+							writeNegotiation(ch, logw,
+								"[SENT "+cmdName(response)+" "+optName(opt)+"]",
+								conn.userName)
+						}
+					} else if state.weWill {
 						state.weWill = false
 
 						sendIAC(conn, TelcmdWONT, opt)
@@ -5862,15 +6369,16 @@ func negotiateTelnet(r *bufio.Reader, remote net.Conn, ch ssh.Channel, logw io.W
 				if supportedOptions[opt] && opt == TeloptTTYPE &&
 					len(subData) > 0 && subData[0] == TelnetSend {
 					var termType string
-					if p := conn.termType.Load(); p != nil {
+
+					p := conn.termType.Load()
+					if p != nil {
 						termType = *p
 					}
 
 					if termType != "" {
-						data := make([]byte, 0, 4+len(termType)+2)
-						data = append(data, TelcmdIAC, TelcmdSB, TeloptTTYPE, TelnetIs)
-						data = append(data, []byte(termType)...)
-						data = append(data, TelcmdIAC, TelcmdSE)
+						data := encodeTelnetSubnegotiation(
+							TeloptTTYPE, TelnetIs, []byte(termType),
+						)
 
 						_, err := telnetWrite(conn, data)
 						if err != nil {
@@ -5880,11 +6388,16 @@ func negotiateTelnet(r *bufio.Reader, remote net.Conn, ch ssh.Channel, logw io.W
 
 						writeNegotiation(ch, logw,
 							"[SENT SB "+optName(TeloptTTYPE)+" IS "+
-								termType+" IAC SE]", conn.userName)
+								sanitizeForLog(termType)+" IAC SE]", conn.userName)
 					} else {
-						sendIAC(conn, TelcmdWONT, TeloptTTYPE)
-						writeNegotiation(ch, logw,
-							"[SENT WONT "+optName(TeloptTTYPE)+"]", conn.userName)
+						ttypeState := telnetStates[TeloptTTYPE]
+						if ttypeState != nil && ttypeState.weWill {
+							ttypeState.weWill = false
+
+							sendIAC(conn, TelcmdWONT, TeloptTTYPE)
+							writeNegotiation(ch, logw,
+								"[SENT WONT "+optName(TeloptTTYPE)+"]", conn.userName)
+						}
 					}
 				}
 
@@ -5949,6 +6462,7 @@ func writeNegotiation(ch, logw io.Writer, line, username string) {
 
 func telnetWrite(conn *Connection, p []byte) (int, error) {
 	conn.telnetWriteMutex.Lock()
+
 	defer conn.telnetWriteMutex.Unlock()
 
 	remote := conn.telnetConn
@@ -5974,6 +6488,7 @@ func telnetWrite(conn *Connection, p []byte) (int, error) {
 
 func hasTelnetConn(conn *Connection) bool {
 	conn.telnetWriteMutex.Lock()
+
 	defer conn.telnetWriteMutex.Unlock()
 
 	return conn.telnetConn != nil
@@ -6605,7 +7120,7 @@ func handleMenuSelection(sel byte, conn *Connection, ch ssh.Channel,
 		}
 
 		if conn.cancelFunc != nil {
-			conn.cancelFunc()
+			conn.cancel()
 		}
 
 		if conn.sshConn != nil {
@@ -6788,14 +7303,32 @@ func newSessionID(connections map[string]*Connection, mutex *sync.Mutex) string 
 
 		mutex.Lock()
 
-		_, exists := connections[id]
+		reserved := reserveSessionIDLocked(id, connections)
 
 		mutex.Unlock()
 
-		if !exists {
+		if reserved {
 			return id
 		}
 	}
+}
+
+///////////////////////////////////////////////////////////////////////////////////////////////////
+
+func reserveSessionIDLocked(id string, activeConnections map[string]*Connection) bool {
+	_, exists := activeConnections[id]
+	if exists {
+		return false
+	}
+
+	_, exists = reservedSessionIDs[id]
+	if exists {
+		return false
+	}
+
+	reservedSessionIDs[id] = struct{}{}
+
+	return true
 }
 
 ///////////////////////////////////////////////////////////////////////////////////////////////////
@@ -6821,7 +7354,8 @@ func newShareableUsernameLocked() string {
 
 		username := "_" + string(b)
 
-		if _, found := shareableConnections[username]; !found {
+		_, found := shareableConnections[username]
+		if !found {
 			return username
 		}
 	}
@@ -6940,7 +7474,9 @@ func startConsoleLogRolloverChecker() {
 			currentDate := now.Format("2006-01-02")
 
 			consoleLogMutex.Lock()
+
 			lastDate := lastLogDate
+
 			consoleLogMutex.Unlock()
 
 			if lastDate != currentDate {

@@ -38,7 +38,7 @@ NDKPATH="${NDKHOME:?}/toolchains/llvm/prebuilt/linux-x86_64/bin"
 # android/arm
 "${MAKE:-make}" clean
 env "${MAKE:-make}" \
-  CC="${NDKPATH:?}/armv7a-linux-androideabi21-clang" \
+  CC="${NDKPATH:?}/armv7a-linux-androideabi23-clang" \
   GOOS="android" \
   GOARCH="arm" \
   CGO_ENABLED="${CGO_ENABLED:-1}" \
@@ -48,7 +48,7 @@ mv -f "./proxy" "./proxy.android.arm"
 # android/386
 "${MAKE:-make}" clean
 env "${MAKE:-make}" \
-  CC="${NDKPATH:?}/i686-linux-android21-clang" \
+  CC="${NDKPATH:?}/i686-linux-android23-clang" \
   GOOS="android" \
   GOARCH="386" \
   CGO_ENABLED="${CGO_ENABLED:-1}" \
@@ -58,7 +58,7 @@ mv -f "./proxy" "./proxy.android.386"
 # android/amd64
 "${MAKE:-make}" clean
 env "${MAKE:-make}" \
-  CC="${NDKPATH:?}/x86_64-linux-android21-clang" \
+  CC="${NDKPATH:?}/x86_64-linux-android23-clang" \
   GOOS="android" \
   GOARCH="amd64" \
   CGO_ENABLED="${CGO_ENABLED:-1}" \
