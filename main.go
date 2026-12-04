@@ -186,8 +186,8 @@ var (
 	logPerm                          uint = 0o600
 	logDirPerm                       uint = 0o750
 	certPerm                         uint = 0o600
-	certRSABits                      uint = 2048
-	certECDSABits                    uint = 256
+	certRSABits                      uint = 3072
+	certECDSABits                    uint = 384
 	certDir                          string
 	altHosts                         = make(map[string]string)
 	blacklistedNetworks              []*net.IPNet
@@ -1024,14 +1024,14 @@ func init() { //nolint:gochecknoinits
 		"RSA key size in bits for new certificates\r\n"+
 			"    [\"1024\" to \"4096\"]")
 
-	pflag_mustLookup("cert-rsa-bits").DefValue = "2048"
+	pflag_mustLookup("cert-rsa-bits").DefValue = "3072"
 
 	pflag.Var((*ecdsaBitsValue)(&certECDSABits),
 		"cert-ecdsa-bits",
 		"ECDSA key size in bits for new certificates\r\n"+
 			"    [\"256\", \"384\", \"521\"]")
 
-	pflag_mustLookup("cert-ecdsa-bits").DefValue = "256"
+	pflag_mustLookup("cert-ecdsa-bits").DefValue = "384"
 
 	pflag.StringSliceVar(&sshAddr,
 		"ssh-addr", []string{":2222"},
