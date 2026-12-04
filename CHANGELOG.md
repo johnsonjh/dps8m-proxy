@@ -3,7 +3,11 @@
 <!-- SPDX-License-Identifier: MIT-0 -->
 <!-- scspell-id: 82d273a4-3902-11f1-a5f6-80ee73e9b8e7 -->
 
-# v1.3.0 (2026-12-04)
+# v1.3.1-dev
+
+* TBD
+
+# v1.3.0 (2026-12-04 00:32:59)
 
 * New Features & Improvements
   * Added new IPv6 address support to mDNS service announcements.
