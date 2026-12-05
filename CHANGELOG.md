@@ -8,6 +8,8 @@
 * New Features & Improvements
   * Added the new PQC ML-DSA (ML-DSA-44+Ed25519, `ssh-mldsa44-ed25519`)
     as a new SSH host-key type.
+  * Changed new RSA keys to 3072-bit by default.
+  * Changed new ECDSA keys to 384-bit by default.
 * Testing Improvements
   * Added host-key checks and an SSH handshake test (that negotiates
     with the new PQC ML-DSA host-key algorithm).
