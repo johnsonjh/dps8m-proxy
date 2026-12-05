@@ -5,6 +5,15 @@
 
 # v1.3.1-dev
 
+* New Features & Improvements
+  * Added the new PQC ML-DSA (ML-DSA-44+Ed25519, `ssh-mldsa44-ed25519`)
+    as a new SSH host-key type.
+* Testing Improvements
+  * Added host-key checks and an SSH handshake test (that negotiates
+    with the new PQC ML-DSA host-key algorithm).
+* Documentation Updates
+  * Documented the OpenSSH private-key format required for the new
+    ML-DSA (ML-DSA-44+Ed25519) host keys.
 * Dependency Updates
   * Updated [`x/crypto`](https://golang.org/x/crypto)
     from `v0.59.0` to `v0.60.0`.

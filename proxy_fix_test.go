@@ -1033,6 +1033,23 @@ func TestHandleConnClosesTransportAfterSessionHandlerReturns( //nolint:parallelt
 		t.Fatalf("create SSH host signer: %v", err)
 	}
 
+	var mldsaSigner ssh.Signer
+
+	compositeKey, err := ssh.GenerateCompositeKey(ssh.KeyAlgoMLDSA44Ed25519)
+	switch {
+	case errors.Is(err, errors.ErrUnsupported):
+		t.Logf("ML-DSA host-key handshake is unavailable in this build: %v", err)
+
+	case err != nil:
+		t.Fatalf("generate ML-DSA SSH host key: %v", err)
+
+	default:
+		mldsaSigner, err = ssh.NewSignerFromKey(compositeKey)
+		if err != nil {
+			t.Fatalf("create ML-DSA SSH host signer: %v", err)
+		}
+	}
+
 	listener, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatalf("listen SSH test socket: %v", err)
@@ -1059,7 +1076,7 @@ func TestHandleConnClosesTransportAfterSessionHandlerReturns( //nolint:parallelt
 	go func() {
 		defer close(handlerDone)
 
-		handleConn(serverRaw, signer, signer, signer)
+		handleConn(serverRaw, signer, signer, signer, mldsaSigner)
 	}()
 
 	defer func() {
@@ -1078,6 +1095,18 @@ func TestHandleConnClosesTransportAfterSessionHandlerReturns( //nolint:parallelt
 		Auth:            []ssh.AuthMethod{ssh.Password("not-used-by-proxy")},
 		HostKeyCallback: func(string, net.Addr, ssh.PublicKey) error { return nil },
 		Timeout:         5 * time.Second,
+	}
+
+	if mldsaSigner != nil {
+		clientConfig.HostKeyAlgorithms = []string{ssh.KeyAlgoMLDSA44Ed25519}
+		clientConfig.HostKeyCallback = func(_ string, _ net.Addr, key ssh.PublicKey) error {
+			if key.Type() != ssh.KeyAlgoMLDSA44Ed25519 {
+				return fmt.Errorf("SSH host key type = %q, want %q",
+					key.Type(), ssh.KeyAlgoMLDSA44Ed25519)
+			}
+
+			return nil
+		}
 	}
 
 	clientConn, channels, requests, err := ssh.NewClientConn(clientRaw,
@@ -1259,7 +1288,7 @@ func TestHandleConnTimesOutWaitingForFirstSessionChannel( //nolint:paralleltest,
 	go func() {
 		defer close(handlerDone)
 
-		handleConn(serverRaw, signer, signer, signer)
+		handleConn(serverRaw, signer, signer, signer, nil)
 	}()
 
 	defer func() {
@@ -1444,7 +1473,7 @@ func TestHandleConnCleansUpDisconnectedMonitorSession( //nolint:paralleltest,tpa
 	go func() {
 		defer close(handlerDone)
 
-		handleConn(serverRaw, signer, signer, signer)
+		handleConn(serverRaw, signer, signer, signer, nil)
 	}()
 
 	defer func() {
