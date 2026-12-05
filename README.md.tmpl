@@ -474,7 +474,10 @@ their session to access the following TELNET control features:
 
 If you have existing [OpenSSH](https://www.openssh.com/) Ed25519, RSA,
 or ECDSA host keys that you want to use with the proxy, you’ll first
-need to convert those keys to standard PEM format.
+need to convert those keys to standard PEM format.  The proxy also
+supports ML-DSA-44+Ed25519 (`ssh-mldsa44-ed25519`) host keys in
+non-FIPS builds.  These composite keys *must* remain in the OpenSSH
+private-key format; do *not* convert them to another PEM encoding.
 
 🚨 **NB**: These instructions *do not* include any specific details
 for safe handling of key file permissions—we assume you are `root`
@@ -500,6 +503,14 @@ and that you know what you’re doing!
 
    ssh-keygen -p -m PEM -N '' -P '' -f ssh_host_ecdsa_key.tmp
    mv ssh_host_ecdsa_key.tmp ssh_host_ecdsa_key.pem
+   ```
+
+3. If you have an existing ML-DSA-44+Ed25519 host key, copy the OpenSSH
+   private-key file directly.  Do *not* convert its encoding format
+   with `ssh-keygen -m PEM`:
+
+   ```sh
+   cp /etc/ssh/ssh_host_mldsa44_ed25519_key ssh_host_mldsa44_ed25519.key
    ```
 
 ## History

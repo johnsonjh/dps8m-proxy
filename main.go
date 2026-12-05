@@ -186,8 +186,8 @@ var (
 	logPerm                          uint = 0o600
 	logDirPerm                       uint = 0o750
 	certPerm                         uint = 0o600
-	certRSABits                      uint = 2048
-	certECDSABits                    uint = 256
+	certRSABits                      uint = 3072
+	certECDSABits                    uint = 384
 	certDir                          string
 	altHosts                         = make(map[string]string)
 	blacklistedNetworks              []*net.IPNet
@@ -1024,14 +1024,14 @@ func init() { //nolint:gochecknoinits
 		"RSA key size in bits for new certificates\r\n"+
 			"    [\"1024\" to \"4096\"]")
 
-	pflag_mustLookup("cert-rsa-bits").DefValue = "2048"
+	pflag_mustLookup("cert-rsa-bits").DefValue = "3072"
 
 	pflag.Var((*ecdsaBitsValue)(&certECDSABits),
 		"cert-ecdsa-bits",
 		"ECDSA key size in bits for new certificates\r\n"+
 			"    [\"256\", \"384\", \"521\"]")
 
-	pflag_mustLookup("cert-ecdsa-bits").DefValue = "256"
+	pflag_mustLookup("cert-ecdsa-bits").DefValue = "384"
 
 	pflag.StringSliceVar(&sshAddr,
 		"ssh-addr", []string{":2222"},
@@ -1744,6 +1744,31 @@ func main() {
 			errorPrefix(), err) // LINTED: Fatalf
 	}
 
+	mldsaSigner, err := loadOrCreateHostKey(filepath.Join(
+		certDir,
+		"ssh_host_mldsa44_ed25519.key",
+	),
+		"mldsa44-ed25519")
+	if err != nil {
+		if errors.Is(err, errors.ErrUnsupported) {
+			log.Printf("%sWARNING: ML-DSA host key support is unavailable: %v",
+				warnPrefix(), err)
+		} else {
+			if isConsoleLogQuiet.Load() {
+				_, _ = fmt.Fprintf(os.Stdout,
+					"%s %sERROR: ML-DSA host key error: %v\r\n",
+					nowStamp(), errorPrefix(), err)
+			}
+
+			if enableGops {
+				gopsClose()
+			}
+
+			log.Fatalf("%sERROR: ML-DSA host key error: %v",
+				errorPrefix(), err) // LINTED: Fatalf
+		}
+	}
+
 	checkPrivilegedPorts(sshAddr)
 
 	for _, addr := range sshAddr {
@@ -1832,7 +1857,7 @@ func main() {
 					continue
 				}
 
-				go handleConn(rawConn, edSigner, rsaSigner, ecdsaSigner)
+				go handleConn(rawConn, edSigner, rsaSigner, ecdsaSigner, mldsaSigner)
 			}
 		}(addr)
 	}
@@ -3956,6 +3981,8 @@ func loadOrCreateHostKey(keyPath, keyType string) (ssh.Signer, error) { //nolint
 
 	var keySize int
 
+	var keyDescription string
+
 	switch keyType {
 	case "rsa":
 		key, err := rsa.GenerateKey(rand.Reader, int(certRSABits)) //nolint:gosec,nolintlint
@@ -4003,6 +4030,23 @@ func loadOrCreateHostKey(keyPath, keyType string) (ssh.Signer, error) { //nolint
 		pemBlock = &pem.Block{
 			Type:  "PRIVATE KEY",
 			Bytes: derBytes,
+		}
+
+	case "mldsa44-ed25519":
+		key, err := ssh.GenerateCompositeKey(ssh.KeyAlgoMLDSA44Ed25519)
+		if err != nil {
+			return nil, fmt.Errorf("failed to generate ML-DSA host key: %w",
+				err)
+		}
+
+		privateKey = key
+		keyDescription = "ML-DSA-44+Ed25519"
+
+		// Composite ML-DSA keys use the OpenSSH private-key format.
+		pemBlock, err = ssh.MarshalPrivateKey(key, "")
+		if err != nil {
+			return nil, fmt.Errorf("failed to marshal ML-DSA private key: %w",
+				err)
 		}
 
 	case "ecdsa":
@@ -4067,8 +4111,12 @@ func loadOrCreateHostKey(keyPath, keyType string) (ssh.Signer, error) { //nolint
 			err)
 	}
 
-	log.Printf("%sNew %s host key (%d-bit) generated at %s",
-		keyPrefix(), strings.ToUpper(keyType), keySize, keyPath)
+	if keyDescription == "" {
+		keyDescription = fmt.Sprintf("%d-bit", keySize)
+	}
+
+	log.Printf("%sNew %s host key (%s) generated at %s",
+		keyPrefix(), strings.ToUpper(keyType), keyDescription, keyPath)
 
 	signer, err := ssh.NewSignerFromKey(privateKey)
 	if err != nil {
@@ -4081,7 +4129,7 @@ func loadOrCreateHostKey(keyPath, keyType string) (ssh.Signer, error) { //nolint
 
 ///////////////////////////////////////////////////////////////////////////////////////////////////
 
-func handleConn(rawConn net.Conn, edSigner, rsaSigner, ecdsaSigner ssh.Signer) {
+func handleConn(rawConn net.Conn, edSigner, rsaSigner, ecdsaSigner, mldsaSigner ssh.Signer) {
 	defer recoverGoroutine("handleConn")
 
 	if rawConn == nil {
@@ -4179,6 +4227,10 @@ func handleConn(rawConn net.Conn, edSigner, rsaSigner, ecdsaSigner ssh.Signer) {
 	config.AddHostKey(edSigner)
 	config.AddHostKey(rsaSigner)
 	config.AddHostKey(ecdsaSigner)
+
+	if mldsaSigner != nil {
+		config.AddHostKey(mldsaSigner)
+	}
 
 	tcp, ok := rawConn.(*net.TCPConn)
 	if ok {

@@ -631,6 +631,12 @@ FILEID: 9ffc84b2-edc8-11f1-9b31-80ee73e9b8e7
 telcmd
 telopt
 
+FILEID: 01e82957-4b60-407a-a755-c025321591dc
+skipf
+
+FILEID: 06bb6a34-f061-11f1-b2e6-80ee73e9b8e7
+skipf
+
 NATURAL:
 adduser
 althost
@@ -696,6 +702,7 @@ govulncheck
 grep
 gzip
 hashicorp
+hostkey
 hostname
 href
 https
@@ -733,6 +740,7 @@ mebibytes
 microsoft
 mips
 mkdir
+mldsa
 multicast
 multics
 namespaces

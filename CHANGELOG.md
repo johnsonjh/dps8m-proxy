@@ -3,7 +3,24 @@
 <!-- SPDX-License-Identifier: MIT-0 -->
 <!-- scspell-id: 82d273a4-3902-11f1-a5f6-80ee73e9b8e7 -->
 
-# v1.3.0 (2026-12-04)
+# v1.3.1 (2026-12-05)
+
+* New Features & Improvements
+  * Added the new PQC ML-DSA (ML-DSA-44+Ed25519, `ssh-mldsa44-ed25519`)
+    as a new SSH host-key type.
+  * Changed new RSA keys to 3072-bit by default.
+  * Changed new ECDSA keys to 384-bit by default.
+* Testing Improvements
+  * Added host-key checks and an SSH handshake test (that negotiates
+    with the new PQC ML-DSA host-key algorithm).
+* Documentation Updates
+  * Documented the OpenSSH private-key format required for the new
+    ML-DSA (ML-DSA-44+Ed25519) host keys.
+* Dependency Updates
+  * Updated [`x/crypto`](https://golang.org/x/crypto)
+    from `v0.59.0` to `v0.60.0`.
+
+# v1.3.0 (2026-12-04 00:32:59)
 
 * New Features & Improvements
   * Added new IPv6 address support to mDNS service announcements.
