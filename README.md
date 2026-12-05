@@ -125,7 +125,7 @@ A recent version of [Go](https://go.dev/) 🐹 is required to build
   arguments:
 
 ```plaintext
-DPS8M Proxy v1.3.1-dev (2026-Dec-04 g1fd6190) [linux/amd64]
+DPS8M Proxy v1.3.1-dev (2026-Dec-05 g997422e) [linux/amd64]
 
 Usage for proxy:
 
@@ -135,9 +135,9 @@ Usage for proxy:
   --cert-perm <octal>           Permissions (octal) for new certificate files
                                     [e.g., "600", "644"] (default 600)
   --cert-rsa-bits <uint>        RSA key size in bits for new certificates
-                                    ["1024" to "4096"] (default 2048)
+                                    ["1024" to "4096"] (default 3072)
   --cert-ecdsa-bits <uint>      ECDSA key size in bits for new certificates
-                                    ["256", "384", "521"] (default 256)
+                                    ["256", "384", "521"] (default 384)
   --ssh-addr <string>           SSH listener address(es)
                                     [e.g., ":2222", "[::1]:8000"]
                                     (multiple allowed) (default ":2222")
@@ -345,7 +345,7 @@ are, hopefully, documented here:
   name and version of the Go toolchain used to build the software:
 
 ```plaintext
-DPS8M Proxy v1.3.1-dev (2026-Dec-04 g1fd6190) [linux/amd64]
+DPS8M Proxy v1.3.1-dev (2026-Dec-05 g997422e) [linux/amd64]
 
 +===========================+=================================+
 | Component                 | Version                         |
@@ -361,7 +361,7 @@ DPS8M Proxy v1.3.1-dev (2026-Dec-04 g1fd6190) [linux/amd64]
 | spf13/pflag               | v1.1.0                          |
 | ulikunitz/xz              | v0.5.18                         |
 | go.etcd.io/bbolt          | v1.5.0                          |
-| golang.org/x/crypto       | v0.59.0                         |
+| golang.org/x/crypto       | v0.60.0                         |
 | golang.org/x/net          | v0.63.0                         |
 | golang.org/x/sys          | v0.50.0                         |
 | golang.org/x/term         | v0.48.0                         |
@@ -581,7 +581,10 @@ their session to access the following TELNET control features:
 
 If you have existing [OpenSSH](https://www.openssh.com/) Ed25519, RSA,
 or ECDSA host keys that you want to use with the proxy, you’ll first
-need to convert those keys to standard PEM format.
+need to convert those keys to standard PEM format.  The proxy also
+supports ML-DSA-44+Ed25519 (`ssh-mldsa44-ed25519`) host keys in
+non-FIPS builds.  These composite keys *must* remain in the OpenSSH
+private-key format; do *not* convert them to another PEM encoding.
 
 🚨 **NB**: These instructions *do not* include any specific details
 for safe handling of key file permissions—we assume you are `root`
@@ -607,6 +610,14 @@ and that you know what you’re doing!
 
    ssh-keygen -p -m PEM -N '' -P '' -f ssh_host_ecdsa_key.tmp
    mv ssh_host_ecdsa_key.tmp ssh_host_ecdsa_key.pem
+   ```
+
+3. If you have an existing ML-DSA-44+Ed25519 host key, copy the OpenSSH
+   private-key file directly.  Do *not* convert its encoding format
+   with `ssh-keygen -m PEM`:
+
+   ```sh
+   cp /etc/ssh/ssh_host_mldsa44_ed25519_key ssh_host_mldsa44_ed25519.key
    ```
 
 ## History
@@ -647,14 +658,14 @@ predecessor (code statistics 📈 provided by
 </tr></thead>
 <tbody><tr>
 <th>Go</th>
-<th>23</th>
-<th>14229</th>
-<th>3168</th>
-<th>843</th>
-<th>10218</th>
-<th>2383</th>
-<th>343288</th>
-<th>5938</th>
+<th>24</th>
+<th>14413</th>
+<th>3203</th>
+<th>867</th>
+<th>10343</th>
+<th>2426</th>
+<th>348616</th>
+<th>6002</th>
 </tr><tr>
 <th>Shell</th>
 <th>4</th>
@@ -678,23 +689,23 @@ predecessor (code statistics 📈 provided by
 </tr><tr>
 <th>Makefile</th>
 <th>1</th>
-<th>637</th>
+<th>638</th>
 <th>91</th>
 <th>109</th>
-<th>437</th>
+<th>438</th>
 <th>196</th>
-<th>22611</th>
-<th>391</th>
+<th>22644</th>
+<th>392</th>
 </tr><tr>
 <th>Markdown</th>
 <th>1</th>
-<th>689</th>
-<th>136</th>
+<th>700</th>
+<th>138</th>
 <th>0</th>
-<th>553</th>
+<th>562</th>
 <th>0</th>
-<th>32001</th>
-<th>540</th>
+<th>32476</th>
+<th>547</th>
 </tr><tr>
 <th>Systemd</th>
 <th>1</th>
@@ -718,14 +729,14 @@ predecessor (code statistics 📈 provided by
 </tr></tbody>
 <tfoot><tr>
 <th>Total</th>
-<th>34</th>
-<th>16444</th>
-<th>3545</th>
-<th>1300</th>
-<th>11599</th>
-<th>2614</th>
-<th>428388</th>
-<th>7326</th>
+<th>35</th>
+<th>16640</th>
+<th>3582</th>
+<th>1324</th>
+<th>11734</th>
+<th>2657</th>
+<th>434224</th>
+<th>7398</th>
 </tr></tfoot></table>
 
 
