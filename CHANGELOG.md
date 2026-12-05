@@ -5,7 +5,9 @@
 
 # v1.3.1-dev
 
-* TBD
+* Dependency Updates
+  * Updated [`x/crypto`](https://golang.org/x/crypto)
+    from `v0.59.0` to `v0.60.0`.
 
 # v1.3.0 (2026-12-04 00:32:59)
 
