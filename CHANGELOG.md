@@ -5,7 +5,9 @@
 
 # v1.3.2-dev
 
-* TBD
+* Dependency Updates
+  * Updated [`etcd/bbolt`](https://go.etcd.io/bbolt)
+    from `v1.5.0` to `v1.5.1`.
 
 # v1.3.1 (2026-12-05 04:45:57)
 
