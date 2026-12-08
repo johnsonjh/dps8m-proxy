@@ -8,6 +8,9 @@
 * Dependency Updates
   * Updated [`etcd/bbolt`](https://go.etcd.io/bbolt)
     from `v1.5.0` to `v1.5.1`.
+  * Updated the
+    [Go compiler and libraries](https://go.dev/doc/devel/release)
+    from `v1.27.5` to `v1.27.5`.
 
 # v1.3.1 (2026-12-05 04:45:57)
 
