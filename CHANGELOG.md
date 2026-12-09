@@ -8,6 +8,17 @@
 * Dependency Updates
   * Updated [`etcd/bbolt`](https://go.etcd.io/bbolt)
     from `v1.5.0` to `v1.5.1`.
+  * Updated [`x/crypto`](https://golang.org/x/crypto)
+    from `v0.60.0` to `v0.61.0`.
+  * Updated [`x/sys`](https://golang.org/x/sys)
+    from `v0.50.0` to `v0.51.0`.
+  * Updated [`x/term`](https://golang.org/x/term)
+    from `v0.48.0` to `v0.49.0`.
+  * Updated [`x/text`](https://golang.org/x/text)
+    from `v0.44.0` to `v0.45.0`.
+  * Updated [`x/net`](https://golang.org/x/net)
+    from `v0.63.0` to `v0.65.0`.
+  * Removed [`x/tools`](https://golang.org/x/tools).
   * Updated the
     [Go compiler and libraries](https://go.dev/doc/devel/release)
     from `v1.27.5` to `v1.27.5`.
