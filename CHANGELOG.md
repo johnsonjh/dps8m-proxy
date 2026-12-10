@@ -3,7 +3,11 @@
 <!-- SPDX-License-Identifier: MIT-0 -->
 <!-- scspell-id: 82d273a4-3902-11f1-a5f6-80ee73e9b8e7 -->
 
-# v1.3.2 (2026-12-10)
+# v1.3.3-dev
+
+* TBD
+
+# v1.3.2 (2026-12-10 11:47:25)
 
 * Dependency Updates
   * Updated [`etcd/bbolt`](https://go.etcd.io/bbolt)
