@@ -3,7 +3,28 @@
 <!-- SPDX-License-Identifier: MIT-0 -->
 <!-- scspell-id: 82d273a4-3902-11f1-a5f6-80ee73e9b8e7 -->
 
-# v1.3.1 (2026-12-05)
+# v1.3.2
+
+* Dependency Updates
+  * Updated [`etcd/bbolt`](https://go.etcd.io/bbolt)
+    from `v1.5.0` to `v1.5.1`.
+  * Updated [`x/crypto`](https://golang.org/x/crypto)
+    from `v0.60.0` to `v0.61.0`.
+  * Updated [`x/sys`](https://golang.org/x/sys)
+    from `v0.50.0` to `v0.51.0`.
+  * Updated [`x/term`](https://golang.org/x/term)
+    from `v0.48.0` to `v0.49.0`.
+  * Updated [`x/text`](https://golang.org/x/text)
+    from `v0.44.0` to `v0.45.0`.
+  * Updated [`x/net`](https://golang.org/x/net)
+    from `v0.63.0` to `v0.65.0`.
+  * Updated [`x/tools`](https://golang.org/x/tools)
+    from `v0.53.0` to `V0.54.0`.
+  * Updated the
+    [Go compiler and libraries](https://go.dev/doc/devel/release)
+    from `v1.27.4` to `v1.27.5`.
+
+# v1.3.1 (2026-12-05 04:45:57)
 
 * New Features & Improvements
   * Added the new PQC ML-DSA (ML-DSA-44+Ed25519, `ssh-mldsa44-ed25519`)
@@ -124,7 +145,6 @@
 # v1.2.17 (2026-10-11 17:38:28)
 
 * Dependency Updates
-  * Removed [`x/tools`](https://golang.org/x/tools).
   * Updated [`uber/goleak`](https://go.uber.org/goleak)
     from `v1.3.1-0.20260827201342-503ad8e57afa`
     to `v1.3.1-0.20260915222441-b656bfda2fbf`.

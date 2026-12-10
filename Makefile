@@ -615,7 +615,7 @@ install:
 	revive errcheck deadcode govulncheck gopls gofumpt shfmt shellcheck \
 	codespell tags ctags gtags GRPATH GRTAGS GTAGS govet doc docs scc \
 	cross scspell scspell-fix cover coverage strip sstrip install-strip \
-	install gofix
+	install gofix pvs-golang
 
 ##############################################################################
 # Local Variables:

@@ -11,7 +11,7 @@ module gitlab.com/dps8m/proxy
 
 ///////////////////////////////////////////////////////////////////////////////////////////////////
 
-go 1.27.4
+go 1.27.5
 
 ///////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -24,12 +24,12 @@ require (
 	github.com/sorairolake/lzip-go v0.3.8
 	github.com/spf13/pflag v1.1.0
 	github.com/ulikunitz/xz v0.5.18
-	go.etcd.io/bbolt v1.5.0
+	go.etcd.io/bbolt v1.5.1
 	go.uber.org/goleak v1.3.1-0.20260915222441-b656bfda2fbf
-	golang.org/x/crypto v0.60.0
-	golang.org/x/sys v0.50.0
-	golang.org/x/term v0.48.0
-	golang.org/x/text v0.44.0
+	golang.org/x/crypto v0.61.0
+	golang.org/x/sys v0.51.0
+	golang.org/x/term v0.49.0
+	golang.org/x/text v0.45.0
 	kernel.org/pub/linux/libs/security/libcap/cap v1.2.78
 )
 
@@ -37,12 +37,10 @@ require (
 require (
 	github.com/gorilla/websocket v1.5.4-0.20250319132907-e064f32e3674 // indirect
 	github.com/miekg/dns v1.1.74 // indirect
-	golang.org/x/net v0.63.0 // indirect
-	golang.org/x/tools v0.53.0 // indirect
+	golang.org/x/net v0.65.0 // indirect
+	golang.org/x/tools v0.54.0 // indirect
 	kernel.org/pub/linux/libs/security/libcap/psx v1.2.78 // indirect
 )
-
-///////////////////////////////////////////////////////////////////////////////////////////////////
 
 ///////////////////////////////////////////////////////////////////////////////////////////////////
 // Local Variables:

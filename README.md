@@ -125,7 +125,7 @@ A recent version of [Go](https://go.dev/) 🐹 is required to build
   arguments:
 
 ```plaintext
-DPS8M Proxy v1.3.1 (2026-Dec-05 gc597806) [linux/amd64]
+DPS8M Proxy v1.3.2-dev (2026-Dec-10 g4eb4c2a) [linux/amd64]
 
 Usage for proxy:
 
@@ -345,12 +345,12 @@ are, hopefully, documented here:
   name and version of the Go toolchain used to build the software:
 
 ```plaintext
-DPS8M Proxy v1.3.1 (2026-Dec-05 gc597806) [linux/amd64]
+DPS8M Proxy v1.3.2-dev (2026-Dec-10 g4eb4c2a) [linux/amd64]
 
 +===========================+=================================+
 | Component                 | Version                         |
 +===========================+=================================+
-| dps8m/proxy               | v1.3.1                          |
+| dps8m/proxy               | v1.3.2-dev                      |
 | arl/statsviz              | v0.8.2                          |
 | google/gops               | v0.3.29                         |
 | gorilla/websocket         | v1.5.4* (2025-Mar-19, ge064f32) |
@@ -360,15 +360,15 @@ DPS8M Proxy v1.3.1 (2026-Dec-05 gc597806) [linux/amd64]
 | sorairolake/lzip-go       | v0.3.8                          |
 | spf13/pflag               | v1.1.0                          |
 | ulikunitz/xz              | v0.5.18                         |
-| go.etcd.io/bbolt          | v1.5.0                          |
-| golang.org/x/crypto       | v0.60.0                         |
-| golang.org/x/net          | v0.63.0                         |
-| golang.org/x/sys          | v0.50.0                         |
-| golang.org/x/term         | v0.48.0                         |
-| golang.org/x/text         | v0.44.0                         |
+| go.etcd.io/bbolt          | v1.5.1                          |
+| golang.org/x/crypto       | v0.61.0                         |
+| golang.org/x/net          | v0.65.0                         |
+| golang.org/x/sys          | v0.51.0                         |
+| golang.org/x/term         | v0.49.0                         |
+| golang.org/x/text         | v0.45.0                         |
 | kernel.org/.../libcap/cap | v1.2.78                         |
 | kernel.org/.../libcap/psx | v1.2.78                         |
-| Go compiler (gc)          | v1.27.4                         |
+| Go compiler (gc)          | v1.27.5                         |
 +===========================+=================================+
 ```
 
@@ -694,7 +694,7 @@ predecessor (code statistics 📈 provided by
 <th>109</th>
 <th>438</th>
 <th>196</th>
-<th>22644</th>
+<th>22655</th>
 <th>392</th>
 </tr><tr>
 <th>Markdown</th>
@@ -735,7 +735,7 @@ predecessor (code statistics 📈 provided by
 <th>1324</th>
 <th>11734</th>
 <th>2657</th>
-<th>434224</th>
+<th>434235</th>
 <th>7398</th>
 </tr></tfoot></table>
 
