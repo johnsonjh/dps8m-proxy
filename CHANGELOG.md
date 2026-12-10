@@ -18,10 +18,11 @@
     from `v0.44.0` to `v0.45.0`.
   * Updated [`x/net`](https://golang.org/x/net)
     from `v0.63.0` to `v0.65.0`.
-  * Removed [`x/tools`](https://golang.org/x/tools).
+  * Updated [`x/tools`](https://golang.org/x/tools)
+    from `v0.53.0` to `V0.54.0`.
   * Updated the
     [Go compiler and libraries](https://go.dev/doc/devel/release)
-    from `v1.27.5` to `v1.27.5`.
+    from `v1.27.4` to `v1.27.5`.
 
 # v1.3.1 (2026-12-05 04:45:57)
 
@@ -144,7 +145,6 @@
 # v1.2.17 (2026-10-11 17:38:28)
 
 * Dependency Updates
-  * Removed [`x/tools`](https://golang.org/x/tools).
   * Updated [`uber/goleak`](https://go.uber.org/goleak)
     from `v1.3.1-0.20260827201342-503ad8e57afa`
     to `v1.3.1-0.20260915222441-b656bfda2fbf`.
