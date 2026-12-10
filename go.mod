@@ -33,8 +33,6 @@ require (
 	kernel.org/pub/linux/libs/security/libcap/cap v1.2.78
 )
 
-///////////////////////////////////////////////////////////////////////////////////////////////////
-
 // Indirect dependencies
 require (
 	github.com/gorilla/websocket v1.5.4-0.20250319132907-e064f32e3674 // indirect
