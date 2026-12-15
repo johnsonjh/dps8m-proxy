@@ -5,7 +5,10 @@
 
 # v1.3.3-dev
 
-* TBD
+* Dependency Updates
+  * Updated
+    [`klauspost/compress`](https://github.com/klauspost/compress)
+    from `v1.20.5` to `v1.21.0`.
 
 # v1.3.2 (2026-12-10 11:47:25)
 
