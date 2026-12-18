@@ -13,6 +13,8 @@
     from `v0.61.0` to `v0.62.0`.
 * Code Quality & Maintenance
   * Updated `golangci-lint` rules to allow `arl/statsviz` replacement.
+  * Improved version display code with automatic formatting and
+    automatic replacement version reporting.
 
 # v1.3.2 (2026-12-10 11:47:25)
 

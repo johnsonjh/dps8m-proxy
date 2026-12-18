@@ -49,12 +49,17 @@ var nameReplacements = []struct {
 var versionReplacements = []struct {
 	old, new string
 }{
-	{"v1.5.4-0.20250319132907-e064f32e3674", "v1.5.4* (2025-Mar-19, ge064f32)"},
+	// {"v1.5.4-0.20250319132907-e064f32e3674", "v1.5.4* (2025-Mar-19, ge064f32)"},
 }
 
 ///////////////////////////////////////////////////////////////////////////////////////////////////
 
 var gitSHARegexp = regexp.MustCompile("^[0-9a-f]{40}$")
+
+var pseudoVersionRegexp = regexp.MustCompile(
+	`^(v\d+\.\d+\.\d+(?:-[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*?)?)` +
+		`(?:-0\.|\.0\.|-)(\d{14})-([0-9a-f]{12})(?:\+incompatible)?(?:\+dirty)?$`,
+)
 
 ///////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -169,18 +174,30 @@ func printVersionTable() {
 		)
 
 		for _, dep := range info.Deps {
-			orig := dep.Version
-			v := trimVersion(orig, dep.Sum)
+			for dep.Replace != nil {
+				dep = dep.Replace
+			}
 
-			if strings.Contains(orig, "+dirty") {
-				v += "*"
+			orig := dep.Version
+			v := sanitizeVersion(orig)
+
+			if v == orig {
+				formatted := formatPseudoVersion(orig)
+				if formatted != orig {
+					v = formatted
+				} else {
+					v = trimVersion(orig, dep.Sum)
+					if strings.Contains(orig, "+dirty") {
+						v += "*"
+					}
+				}
 			}
 
 			rows = append(
 				rows,
 				row{
 					Name:    sanitizeName(dep.Path),
-					Version: sanitizeVersion(v),
+					Version: v,
 				},
 			)
 		}
@@ -299,6 +316,23 @@ func sanitizeVersion(version string) string {
 	}
 
 	return version
+}
+
+///////////////////////////////////////////////////////////////////////////////////////////////////
+
+func formatPseudoVersion(version string) string {
+	matches := pseudoVersionRegexp.FindStringSubmatch(version)
+	if len(matches) != 4 {
+		return version
+	}
+
+	t, err := time.Parse("20060102150405", matches[2])
+	if err != nil {
+		return version
+	}
+
+	return fmt.Sprintf("%s* (%s, g%s)",
+		matches[1], t.Format("2006-Jan-02"), matches[3][:7])
 }
 
 ///////////////////////////////////////////////////////////////////////////////////////////////////
