@@ -147,6 +147,7 @@ goimports
 golangci
 goleak
 golines
+gomoddirectives
 gomodguard
 gops
 gostd
@@ -411,6 +412,7 @@ fcfbc
 fdac
 goleak
 gomod
+gomoddirectives
 gops
 klauspost
 libcap
@@ -770,6 +772,7 @@ softfloat
 solaris
 spdx
 staticcheck
+submatch
 subnegotiation
 subnegotiations
 sudo
