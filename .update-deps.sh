@@ -38,7 +38,7 @@ set -x
 ###############################################################################
 # Update deps
 
-${GO:?} get -u github.com/arl/statsviz@latest
+${GO:?} get -u github.com/arl/statsviz@main
 ${GO:?} mod tidy
 
 ${GO:?} get -u github.com/google/gops@master
