@@ -11,6 +11,8 @@
     from `v1.20.5` to `v1.21.0`.
   * Updated [`x/crypto`](https://golang.org/x/crypto)
     from `v0.61.0` to `v0.62.0`.
+  * Updated [`arl/statsviz`](https://github.com/arl/statsviz)
+    from `v0.8.2` to `v0.8.3-0.20261218130851-702eb2c17a4a`.
 * Code Quality & Maintenance
   * Updated `golangci-lint` rules to allow `arl/statsviz` replacement.
   * Improved version display code with automatic formatting and
