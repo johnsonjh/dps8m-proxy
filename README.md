@@ -125,7 +125,7 @@ A recent version of [Go](https://go.dev/) 🐹 is required to build
   arguments:
 
 ```plaintext
-DPS8M Proxy v1.3.3-dev (2026-Dec-20 g8a15fde) [linux/amd64]
+DPS8M Proxy v1.3.3-dev (2026-Dec-20 g1772a33) [linux/amd64]
 
 Usage for proxy:
 
@@ -345,7 +345,7 @@ are, hopefully, documented here:
   name and version of the Go toolchain used to build the software:
 
 ```plaintext
-DPS8M Proxy v1.3.3-dev (2026-Dec-20 g8a15fde) [linux/amd64]
+DPS8M Proxy v1.3.3-dev (2026-Dec-20 g1772a33) [linux/amd64]
 
 +===========================+=================================+
 | Component                 | Version                         |
@@ -872,7 +872,7 @@ predecessor (code statistics 📈 provided by
   |                            [hashicorp/mdns](https://github.com/hashicorp/mdns) | [MIT](https://opensource.org/license/mit)                   |
   |                  [sorairolake/lzip-go](https://github.com/sorairolake/lzip-go) | [MIT](https://opensource.org/license/mit)                   |
   |                            [uber-go/goleak](https://github.com/uber-go/goleak) | [MIT](https://opensource.org/license/mit)                   |
-  |                      [gorilla/websocket](https://github.com/gorilla/websocket) | [BSD-2-Clause](https://opensource.org/license/bsd-2-clause) |
+  |                          [coder/websocket](https://github.com/coder/websocket) | [ISC](https://opensource.org/license/isc)                   |
   |                                  [google/gops](https://github.com/google/gops) | [BSD-3-Clause](https://opensource.org/license/bsd-3-clause) |
   |                    [klauspost/compress](https://github.com/klauspost/compress) | [BSD-3-Clause](https://opensource.org/license/bsd-3-clause) |
   | [libcap/cap](https://pkg.go.dev/kernel.org/pub/linux/libs/security/libcap/cap) | [BSD-3-Clause](https://opensource.org/license/bsd-3-clause) |
