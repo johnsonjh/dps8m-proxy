@@ -12,7 +12,7 @@
   * Updated [`x/crypto`](https://golang.org/x/crypto)
     from `v0.61.0` to `v0.62.0`.
   * Updated [`arl/statsviz`](https://github.com/arl/statsviz)
-    from `v0.8.2` to `v0.8.3-0.20261220104508-7043ab322ee0`.
+    from `v0.8.2` to `v0.8.3-0.20261220215535-b5861e81a3ab`.
   * Removed [`gorilla/websocket`](https://github.com/gorilla/websocket)
     `v1.5.4-0.20250319132907-e064f32e3674`.
   * Added [`coder/websocket`](https://github.com/coder/websocket)

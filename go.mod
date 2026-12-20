@@ -17,7 +17,7 @@ go 1.27.5
 
 // Direct dependencies
 require (
-	github.com/arl/statsviz v0.8.3-0.20261220104508-7043ab322ee0
+	github.com/arl/statsviz v0.8.3-0.20261220215535-b5861e81a3ab
 	github.com/google/gops v0.3.29
 	github.com/hashicorp/mdns v1.0.7
 	github.com/klauspost/compress v1.21.0
