@@ -1,9 +1,9 @@
-github.com/arl/statsviz v0.8.3-0.20261218130851-702eb2c17a4a h1:qDgtDSvgdYQfJeQ9iYij/GJU6thCyvCveF6Tp0AT0ro=
-github.com/arl/statsviz v0.8.3-0.20261218130851-702eb2c17a4a/go.mod h1:dNyDfQFBch9cUbSooQAiWW8+hGkRv1UqmIOuK2iVBbY=
+github.com/arl/statsviz v0.8.3-0.20261219235202-300825a5e614 h1:8nny9YOwvJojyDG5EVjOKWHBo108OVBCdrH/HCCJEVc=
+github.com/arl/statsviz v0.8.3-0.20261219235202-300825a5e614/go.mod h1:gVZt4M8T2QWRkgiTriznF2IbEKzuUAOllEpcFBk5DYU=
+github.com/coder/websocket v1.8.17 h1:nA5x7JVYEZI8GU0EG97skw9fhLA7pmsODOSM8En1JdU=
+github.com/coder/websocket v1.8.17/go.mod h1:slZlZ2RCpBuY7SoXP2ua+STdhFHqyi8S9HbNrP06H18=
 github.com/google/gops v0.3.29 h1:n98J2qSOK1NJvRjdLDcjgDryjpIBGhbaqph1mXKL0rY=
 github.com/google/gops v0.3.29/go.mod h1:8N3jZftuPazvUwtYY/ncG4iPrjp15ysNKLfq+QQPiwc=
-github.com/gorilla/websocket v1.5.4-0.20250319132907-e064f32e3674 h1:JeSE6pjso5THxAzdVpqr6/geYxZytqFMBCOtn/ujyeo=
-github.com/gorilla/websocket v1.5.4-0.20250319132907-e064f32e3674/go.mod h1:r4w70xmWCQKmi1ONH4KIaBptdivuRPyosB9RmPlGEwA=
 github.com/hashicorp/mdns v1.0.7 h1:yWoQVMW5JOiDxQnIUcm3IDt0kCjf3TuXHDbdEKPsbAY=
 github.com/hashicorp/mdns v1.0.7/go.mod h1:yjuhYhZyPDqXXL48xC7cdpGwGUMwu7OViDmsuT5COvg=
 github.com/klauspost/compress v1.21.0 h1:sGk6j2IOVftytfzKQhHFlCqk29knNsn5S4tp4k0vNGw=

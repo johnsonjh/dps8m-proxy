@@ -80,7 +80,7 @@ ${GO:?} mod tidy
 ${GO:?} get -u kernel.org/pub/linux/libs/security/libcap/psx@latest
 ${GO:?} mod tidy
 
-${GO:?} get -u github.com/gorilla/websocket@main
+${GO:?} get -u github.com/coder/websocket@latest
 ${GO:?} mod tidy
 
 ${GO:?} get -u github.com/miekg/dns@latest
