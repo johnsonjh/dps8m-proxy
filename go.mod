@@ -17,7 +17,7 @@ go 1.27.5
 
 // Direct dependencies
 require (
-	github.com/arl/statsviz v0.8.3-0.20261219235202-300825a5e614
+	github.com/arl/statsviz v0.8.3-0.20261220004334-65170c101c67
 	github.com/google/gops v0.3.29
 	github.com/hashicorp/mdns v1.0.7
 	github.com/klauspost/compress v1.21.0
@@ -38,7 +38,6 @@ require (
 	github.com/coder/websocket v1.8.17 // indirect
 	github.com/miekg/dns v1.1.74 // indirect
 	golang.org/x/net v0.65.0 // indirect
-	golang.org/x/tools v0.54.0 // indirect
 	kernel.org/pub/linux/libs/security/libcap/psx v1.2.78 // indirect
 )
 
