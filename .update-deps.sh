@@ -92,9 +92,6 @@ ${GO:?} mod tidy
 ${GO:?} get -u golang.org/x/sys@latest
 ${GO:?} mod tidy
 
-${GO:?} get -u golang.org/x/tools@latest
-${GO:?} mod tidy
-
 ###############################################################################
 # Local Variables:
 # mode: shell
