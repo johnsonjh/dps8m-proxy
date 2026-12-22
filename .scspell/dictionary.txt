@@ -541,6 +541,7 @@ goproxy
 gops
 gosumdb
 govulncheck
+identation
 ioutil
 ireturn
 klauspost
@@ -561,6 +562,7 @@ pflag
 printf
 readonly
 refname
+regexp
 sandboxing
 setcap
 setq
