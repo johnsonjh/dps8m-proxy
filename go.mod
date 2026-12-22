@@ -17,16 +17,16 @@ go 1.27.5
 
 // Direct dependencies
 require (
-	github.com/arl/statsviz v0.8.2
+	github.com/arl/statsviz v0.8.3-0.20261222194535-abba80ef39a6
 	github.com/google/gops v0.3.29
 	github.com/hashicorp/mdns v1.0.7
-	github.com/klauspost/compress v1.20.5
+	github.com/klauspost/compress v1.21.0
 	github.com/sorairolake/lzip-go v0.3.8
-	github.com/spf13/pflag v1.1.0
+	github.com/spf13/pflag v1.1.1-0.20261222081933-a49b7b44fe81
 	github.com/ulikunitz/xz v0.5.18
 	go.etcd.io/bbolt v1.5.1
 	go.uber.org/goleak v1.3.1-0.20260915222441-b656bfda2fbf
-	golang.org/x/crypto v0.61.0
+	golang.org/x/crypto v0.62.0
 	golang.org/x/sys v0.51.0
 	golang.org/x/term v0.49.0
 	golang.org/x/text v0.45.0
@@ -35,10 +35,9 @@ require (
 
 // Indirect dependencies
 require (
-	github.com/gorilla/websocket v1.5.4-0.20250319132907-e064f32e3674 // indirect
+	github.com/coder/websocket v1.8.17 // indirect
 	github.com/miekg/dns v1.1.74 // indirect
 	golang.org/x/net v0.65.0 // indirect
-	golang.org/x/tools v0.54.0 // indirect
 	kernel.org/pub/linux/libs/security/libcap/psx v1.2.78 // indirect
 )
 

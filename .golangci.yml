@@ -38,6 +38,9 @@ linters:
       - examples$
       - third_party$
   settings:
+    gomoddirectives:
+      replace-allow-list:
+        - github.com/arl/statsviz
     depguard:
       rules:
         main:

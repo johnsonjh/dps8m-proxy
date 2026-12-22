@@ -3,7 +3,31 @@
 <!-- SPDX-License-Identifier: MIT-0 -->
 <!-- scspell-id: 82d273a4-3902-11f1-a5f6-80ee73e9b8e7 -->
 
-# v1.3.2 (2026-12-10)
+# v1.3.3 (2026-12-22)
+
+* New Features & Improvements
+  * Fixed a minor whitespace/identation typo in the help output.
+* Dependency Updates
+  * Updated
+    [`klauspost/compress`](https://github.com/klauspost/compress)
+    from `v1.20.5` to `v1.21.0`.
+  * Updated [`x/crypto`](https://golang.org/x/crypto)
+    from `v0.61.0` to `v0.62.0`.
+  * Updated [`arl/statsviz`](https://github.com/arl/statsviz)
+    from `v0.8.2` to `v0.8.3-0.20261222194535-abba80ef39a6`.
+  * Updated [`spf13/pflag`](https://github.com/spf13/pflag)
+    from `v1.1.0` to `v1.1.1-0.20261222081933-a49b7b44fe81`.
+  * Removed [`gorilla/websocket`](https://github.com/gorilla/websocket)
+    `v1.5.4-0.20250319132907-e064f32e3674`.
+  * Added [`coder/websocket`](https://github.com/coder/websocket)
+    `v1.8.17`.
+* Code Quality & Maintenance
+  * Updated `golangci-lint` rules to allow `arl/statsviz` replacement.
+  * Improved the readability of the `pflag` regexp post-processing.
+  * Improved version display code with automatic formatting and
+    automatic replacement version reporting.
+
+# v1.3.2 (2026-12-10 11:47:25)
 
 * Dependency Updates
   * Updated [`etcd/bbolt`](https://go.etcd.io/bbolt)

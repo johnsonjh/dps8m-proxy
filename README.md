@@ -125,7 +125,7 @@ A recent version of [Go](https://go.dev/) 🐹 is required to build
   arguments:
 
 ```plaintext
-DPS8M Proxy v1.3.2 (2026-Dec-10 g4eb4c2a) [linux/amd64]
+DPS8M Proxy v1.3.3-dev (2026-Dec-22 g847f1c5) [linux/amd64]
 
 Usage for proxy:
 
@@ -146,7 +146,7 @@ Usage for proxy:
   --no-banner                   Disable the user SSH connection banner
   --no-menu                     Disable the user SSH 'Control-]' menu
   --telnet-host <string>        Default TELNET target [host:port
-                                   or socket path] (default "127.0.0.1:6180")
+                                    or socket path] (default "127.0.0.1:6180")
   --alt-host <string>           Alternate TELNET target(s) [sshuser@host:port
                                     or "sshuser@/path"] (multiple allowed)
   --iconv <string>              Character map conversion of text to UTF-8
@@ -345,23 +345,23 @@ are, hopefully, documented here:
   name and version of the Go toolchain used to build the software:
 
 ```plaintext
-DPS8M Proxy v1.3.2 (2026-Dec-10 g4eb4c2a) [linux/amd64]
+DPS8M Proxy v1.3.3-dev (2026-Dec-22 g847f1c5) [linux/amd64]
 
 +===========================+=================================+
 | Component                 | Version                         |
 +===========================+=================================+
-| dps8m/proxy               | v1.3.2                          |
-| arl/statsviz              | v0.8.2                          |
+| dps8m/proxy               | v1.3.3-dev                      |
+| arl/statsviz              | v0.8.3* (2026-Dec-22, gabba80e) |
+| coder/websocket           | v1.8.17                         |
 | google/gops               | v0.3.29                         |
-| gorilla/websocket         | v1.5.4* (2025-Mar-19, ge064f32) |
 | hashicorp/mdns            | v1.0.7                          |
-| klauspost/compress        | v1.20.5                         |
+| klauspost/compress        | v1.21.0                         |
 | miekg/dns                 | v1.1.74                         |
 | sorairolake/lzip-go       | v0.3.8                          |
-| spf13/pflag               | v1.1.0                          |
+| spf13/pflag               | v1.1.1* (2026-Dec-22, ga49b7b4) |
 | ulikunitz/xz              | v0.5.18                         |
 | go.etcd.io/bbolt          | v1.5.1                          |
-| golang.org/x/crypto       | v0.61.0                         |
+| golang.org/x/crypto       | v0.62.0                         |
 | golang.org/x/net          | v0.65.0                         |
 | golang.org/x/sys          | v0.51.0                         |
 | golang.org/x/term         | v0.49.0                         |
@@ -659,23 +659,23 @@ predecessor (code statistics 📈 provided by
 <tbody><tr>
 <th>Go</th>
 <th>24</th>
-<th>14413</th>
-<th>3203</th>
-<th>867</th>
-<th>10343</th>
-<th>2426</th>
-<th>348616</th>
-<th>6002</th>
+<th>14545</th>
+<th>3236</th>
+<th>869</th>
+<th>10440</th>
+<th>2449</th>
+<th>351338</th>
+<th>6048</th>
 </tr><tr>
 <th>Shell</th>
 <th>4</th>
-<th>488</th>
-<th>100</th>
-<th>161</th>
-<th>227</th>
+<th>483</th>
+<th>99</th>
+<th>159</th>
+<th>225</th>
 <th>35</th>
-<th>14766</th>
-<th>224</th>
+<th>14537</th>
+<th>221</th>
 </tr><tr>
 <th>INI</th>
 <th>3</th>
@@ -730,13 +730,13 @@ predecessor (code statistics 📈 provided by
 <tfoot><tr>
 <th>Total</th>
 <th>35</th>
-<th>16640</th>
-<th>3582</th>
+<th>16767</th>
+<th>3614</th>
 <th>1324</th>
-<th>11734</th>
-<th>2657</th>
-<th>434235</th>
-<th>7398</th>
+<th>11829</th>
+<th>2680</th>
+<th>436728</th>
+<th>7441</th>
 </tr></tfoot></table>
 
 
@@ -872,7 +872,7 @@ predecessor (code statistics 📈 provided by
   |                            [hashicorp/mdns](https://github.com/hashicorp/mdns) | [MIT](https://opensource.org/license/mit)                   |
   |                  [sorairolake/lzip-go](https://github.com/sorairolake/lzip-go) | [MIT](https://opensource.org/license/mit)                   |
   |                            [uber-go/goleak](https://github.com/uber-go/goleak) | [MIT](https://opensource.org/license/mit)                   |
-  |                      [gorilla/websocket](https://github.com/gorilla/websocket) | [BSD-2-Clause](https://opensource.org/license/bsd-2-clause) |
+  |                          [coder/websocket](https://github.com/coder/websocket) | [ISC](https://opensource.org/license/isc)                   |
   |                                  [google/gops](https://github.com/google/gops) | [BSD-3-Clause](https://opensource.org/license/bsd-3-clause) |
   |                    [klauspost/compress](https://github.com/klauspost/compress) | [BSD-3-Clause](https://opensource.org/license/bsd-3-clause) |
   | [libcap/cap](https://pkg.go.dev/kernel.org/pub/linux/libs/security/libcap/cap) | [BSD-3-Clause](https://opensource.org/license/bsd-3-clause) |

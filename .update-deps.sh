@@ -38,7 +38,7 @@ set -x
 ###############################################################################
 # Update deps
 
-${GO:?} get -u github.com/arl/statsviz@latest
+${GO:?} get -u github.com/arl/statsviz@main
 ${GO:?} mod tidy
 
 ${GO:?} get -u github.com/google/gops@master
@@ -53,7 +53,7 @@ ${GO:?} mod tidy
 ${GO:?} get -u github.com/sorairolake/lzip-go@latest
 ${GO:?} mod tidy
 
-${GO:?} get -u github.com/spf13/pflag@latest
+${GO:?} get -u github.com/spf13/pflag@master
 ${GO:?} mod tidy
 
 ${GO:?} get -u github.com/ulikunitz/xz@latest
@@ -80,9 +80,7 @@ ${GO:?} mod tidy
 ${GO:?} get -u kernel.org/pub/linux/libs/security/libcap/psx@latest
 ${GO:?} mod tidy
 
-# pinning github.com/gorilla/websocket@v1.5.4-0.20250319132907-e064f32e3674
-# until the 1.5.4 release to fix a CVE govulncheck reports!
-${GO:?} get -u github.com/gorilla/websocket@v1.5.4-0.20250319132907-e064f32e3674
+${GO:?} get -u github.com/coder/websocket@latest
 ${GO:?} mod tidy
 
 ${GO:?} get -u github.com/miekg/dns@latest
@@ -92,9 +90,6 @@ ${GO:?} get -u golang.org/x/net@latest
 ${GO:?} mod tidy
 
 ${GO:?} get -u golang.org/x/sys@latest
-${GO:?} mod tidy
-
-${GO:?} get -u golang.org/x/tools@latest
 ${GO:?} mod tidy
 
 ###############################################################################
