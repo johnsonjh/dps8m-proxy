@@ -1128,7 +1128,7 @@ func init() { //nolint:gochecknoinits
 	pflag.StringVar(&consoleLog,
 		"console-log", "",
 		"Enable console logging [\"quiet\", \"noquiet\"]\r\n"+
-			"    (disabled by default)")
+			"        (disabled by default)")
 
 	pflag.BoolVar(&staticConsoleLog,
 		"static-console-log", false,
