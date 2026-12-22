@@ -5,6 +5,8 @@
 
 # v1.3.3-dev
 
+* New Features & Improvements
+  * Fixed a minor whitespace/identation typo in the help output.
 * Dependency Updates
   * Updated
     [`klauspost/compress`](https://github.com/klauspost/compress)
