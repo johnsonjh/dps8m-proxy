@@ -125,7 +125,7 @@ A recent version of [Go](https://go.dev/) 🐹 is required to build
   arguments:
 
 ```plaintext
-DPS8M Proxy v1.3.3-dev (2026-Dec-21 gbd60765) [linux/amd64]
+DPS8M Proxy v1.3.3-dev (2026-Dec-22 gda43df6) [linux/amd64]
 
 Usage for proxy:
 
@@ -146,7 +146,7 @@ Usage for proxy:
   --no-banner                   Disable the user SSH connection banner
   --no-menu                     Disable the user SSH 'Control-]' menu
   --telnet-host <string>        Default TELNET target [host:port
-                                   or socket path] (default "127.0.0.1:6180")
+                                    or socket path] (default "127.0.0.1:6180")
   --alt-host <string>           Alternate TELNET target(s) [sshuser@host:port
                                     or "sshuser@/path"] (multiple allowed)
   --iconv <string>              Character map conversion of text to UTF-8
@@ -345,20 +345,20 @@ are, hopefully, documented here:
   name and version of the Go toolchain used to build the software:
 
 ```plaintext
-DPS8M Proxy v1.3.3-dev (2026-Dec-21 gbd60765) [linux/amd64]
+DPS8M Proxy v1.3.3-dev (2026-Dec-22 gda43df6) [linux/amd64]
 
 +===========================+=================================+
 | Component                 | Version                         |
 +===========================+=================================+
 | dps8m/proxy               | v1.3.3-dev                      |
-| arl/statsviz              | v0.8.3* (2026-Dec-20, gb5861e8) |
+| arl/statsviz              | v0.8.3* (2026-Dec-22, gabba80e) |
 | coder/websocket           | v1.8.17                         |
 | google/gops               | v0.3.29                         |
 | hashicorp/mdns            | v1.0.7                          |
 | klauspost/compress        | v1.21.0                         |
 | miekg/dns                 | v1.1.74                         |
 | sorairolake/lzip-go       | v0.3.8                          |
-| spf13/pflag               | v1.1.0                          |
+| spf13/pflag               | v1.1.1* (2026-Dec-22, ga49b7b4) |
 | ulikunitz/xz              | v0.5.18                         |
 | go.etcd.io/bbolt          | v1.5.1                          |
 | golang.org/x/crypto       | v0.62.0                         |
@@ -659,13 +659,13 @@ predecessor (code statistics 📈 provided by
 <tbody><tr>
 <th>Go</th>
 <th>24</th>
-<th>14536</th>
-<th>3228</th>
-<th>870</th>
-<th>10438</th>
-<th>2447</th>
-<th>351445</th>
-<th>6050</th>
+<th>14545</th>
+<th>3236</th>
+<th>869</th>
+<th>10440</th>
+<th>2449</th>
+<th>351338</th>
+<th>6048</th>
 </tr><tr>
 <th>Shell</th>
 <th>4</th>
@@ -730,13 +730,13 @@ predecessor (code statistics 📈 provided by
 <tfoot><tr>
 <th>Total</th>
 <th>35</th>
-<th>16758</th>
-<th>3606</th>
-<th>1325</th>
-<th>11827</th>
-<th>2678</th>
-<th>436835</th>
-<th>7443</th>
+<th>16767</th>
+<th>3614</th>
+<th>1324</th>
+<th>11829</th>
+<th>2680</th>
+<th>436728</th>
+<th>7441</th>
 </tr></tfoot></table>
 
 
