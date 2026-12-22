@@ -3,7 +3,7 @@
 <!-- SPDX-License-Identifier: MIT-0 -->
 <!-- scspell-id: 82d273a4-3902-11f1-a5f6-80ee73e9b8e7 -->
 
-# v1.3.3-dev
+# v1.3.3 (2026-12-22)
 
 * New Features & Improvements
   * Fixed a minor whitespace/identation typo in the help output.
