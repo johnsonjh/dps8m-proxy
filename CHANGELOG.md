@@ -3,7 +3,12 @@
 <!-- SPDX-License-Identifier: MIT-0 -->
 <!-- scspell-id: 82d273a4-3902-11f1-a5f6-80ee73e9b8e7 -->
 
-# v1.3.4
+# v1.3.5 (2026-12-22)
+
+* Documentation Updates
+  * Fixed typo in CHANGELOG.md and regenerated project documentation.
+
+# v1.3.4 (2026-12-22 22:04:01)
 
 * Documentation Updates
   * Regenerated project documentation only.
@@ -11,7 +16,7 @@
 # v1.3.3 (2026-12-22 21:19:53)
 
 * New Features & Improvements
-  * Fixed a minor whitespace/identation typo in the help output.
+  * Fixed a minor whitespace/indentation typo in the help output.
 * Dependency Updates
   * Updated
     [`klauspost/compress`](https://github.com/klauspost/compress)
