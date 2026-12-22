@@ -21,6 +21,7 @@
     `v1.8.17`.
 * Code Quality & Maintenance
   * Updated `golangci-lint` rules to allow `arl/statsviz` replacement.
+  * Improved the readability of the `pflag` regexp post-processing.
   * Improved version display code with automatic formatting and
     automatic replacement version reporting.
 
