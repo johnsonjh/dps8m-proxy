@@ -94,6 +94,7 @@ env CGO_ENABLED="${NOT_CYGWIN:?}" \
 ###############################################################################
 # Install individual linters
 
+"${GO:?}" install "${V:-}" "github.com/abemedia/gocheck@${BRANCH:-}"
 "${GO:?}" install "${V:-}" "github.com/boyter/scc/v3@${BRANCH:-}"
 "${GO:?}" install "${V:-}" "github.com/kisielk/errcheck@${BRANCH:-}"
 "${GO:?}" install "${V:-}" "github.com/mgechev/revive@${BRANCH:-}"

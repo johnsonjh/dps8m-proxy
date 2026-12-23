@@ -5,9 +5,13 @@
 
 # v1.3.6-dev
 
+* New Features & Improvements
+  * Install the [`gocheck`](https://github.com/abemedia/gocheck)
+    linter tool in the `.lintsetup.sh` script.
 * Code Quality & Maintenance
   * Improved code formatting across the project by using the
-    `fieldorder` [gocheck](https://github.com/abemedia/gocheck) linter.
+    `fieldorder`
+    [`gocheck`](https://github.com/abemedia/gocheck) linter.
 
 # v1.3.5 (2026-12-22 22:13:05)
 
