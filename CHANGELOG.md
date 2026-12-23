@@ -5,9 +5,6 @@
 
 # v1.3.6-dev
 
-* New Features & Improvements
-  * Install the [`gocheck`](https://github.com/abemedia/gocheck)
-    linter tool in the `.lintsetup.sh` script.
 * Dependency Updates
   * Updated [`spf13/pflag`](https://github.com/spf13/pflag)
     from `v1.1.1-0.20261222081933-a49b7b44fe81` to
@@ -15,6 +12,8 @@
 * Build System Improvements
   * Integrated the `gocheck` linter into the linting process and added
     a corresponding `make` target.
+  * Install the [`gocheck`](https://github.com/abemedia/gocheck)
+    linter tool in the `.lintsetup.sh` script.
 * Code Quality & Maintenance
   * Improved code formatting across the project by using the
     `fieldorder`
