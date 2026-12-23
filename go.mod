@@ -22,7 +22,7 @@ require (
 	github.com/hashicorp/mdns v1.0.7
 	github.com/klauspost/compress v1.21.0
 	github.com/sorairolake/lzip-go v0.3.8
-	github.com/spf13/pflag v1.1.1-0.20261222081933-a49b7b44fe81
+	github.com/spf13/pflag v1.1.1-0.20261223063911-e062cfe08ba7
 	github.com/ulikunitz/xz v0.5.18
 	go.etcd.io/bbolt v1.5.1
 	go.uber.org/goleak v1.3.1-0.20260915222441-b656bfda2fbf
