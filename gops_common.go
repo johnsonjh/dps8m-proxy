@@ -33,8 +33,8 @@ func gopsInit() {
 
 		err := agent.Listen(
 			agent.Options{
-				ReuseSocketAddrAndPort: true,
 				ShutdownCleanup:        false,
+				ReuseSocketAddrAndPort: true,
 			},
 		)
 		if err != nil {

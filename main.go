@@ -4349,14 +4349,14 @@ func handleConn(rawConn net.Conn, edSigner, rsaSigner, ecdsaSigner, mldsaSigner 
 	defer cancel()
 
 	conn := &Connection{
-		ID:         sid,
-		sshConn:    sshConn,
 		startTime:  time.Now(),
 		cancelCtx:  ctx,
+		sshConn:    sshConn,
 		cancelFunc: cancel,
-		userName:   userName,
+		ID:         sid,
 		hostName:   hostName,
 		nawsKick:   make(chan struct{}, 1),
+		userName:   userName,
 	}
 
 	defer func() {

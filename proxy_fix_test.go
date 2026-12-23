@@ -2370,27 +2370,27 @@ func TestListConnectionsContinuesAfterInvalidMonitor( //nolint:paralleltest,tpar
 
 	now := time.Now()
 	normal := &Connection{
-		ID:        "normal-session",
-		sshConn:   newSSHConn(),
-		userName:  "normal-user",
 		startTime: now,
+		sshConn:   newSSHConn(),
+		ID:        "normal-session",
+		userName:  "normal-user",
 	}
 	normal.lastActivityTime.Store(now.UnixNano())
 
 	validMonitor := &Connection{
-		ID:                  "valid-monitor",
-		sshConn:             newSSHConn(),
-		userName:            "monitor-user",
 		startTime:           now.Add(time.Millisecond),
+		sshConn:             newSSHConn(),
 		monitoredConnection: &Connection{ID: "target-session"},
+		ID:                  "valid-monitor",
+		userName:            "monitor-user",
 	}
 	validMonitor.monitoring.Store(true)
 
 	invalidMonitor := &Connection{
-		ID:        "invalid-monitor",
-		sshConn:   newSSHConn(),
-		userName:  "broken-monitor",
 		startTime: now.Add(2 * time.Millisecond),
+		sshConn:   newSSHConn(),
+		ID:        "invalid-monitor",
+		userName:  "broken-monitor",
 	}
 	invalidMonitor.monitoring.Store(true)
 
