@@ -124,6 +124,7 @@ lint check:
 		staticcheck \
 		govet \
 		gofix \
+		gocheck \
 		goverify \
 		gotidydiff \
 		deadcode \
@@ -375,6 +376,17 @@ tags ctags gtags GRPATH GRTAGS GTAGS:
 		{ env printf '%s\n' "🏷️ Building gogtags database..." \
 			2> /dev/null || :; \
 		gogtags > /dev/null 2>&1 || :; } || :
+
+##############################################################################
+# Target: gocheck
+
+gocheck:
+	@command -v gofumpt > /dev/null 2>&1 || \
+		{ env printf '%s\n' "⚠️ gocheck not found!" \
+			2> /dev/null || :; exit 0; } ; \
+		set -x; env GOTOOLCHAIN=$(GOTOOLCHAIN) $$($(GO) env 2>&1 | \
+		grep -q "GOSUMDB=.*off.*" && printf '%s\n' \
+		'GOSUMDB=sum.golang.org' || :) gocheck -fieldorder -fix -diff .
 
 ##############################################################################
 # Target: gofix

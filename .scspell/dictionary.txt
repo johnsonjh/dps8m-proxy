@@ -185,8 +185,10 @@ distclean
 dockerenv
 errcheck
 etcdir
+fieldorder
 fnldir
 glab
+gocheck
 gofmt
 gofumpt
 gogtags
@@ -271,6 +273,7 @@ libcap
 setcap
 
 FILEID: 698e77d8-6bd2-11f0-9441-80ee73e9b8e7
+abemedia
 boyter
 brightgreen
 ckscripts
@@ -281,6 +284,7 @@ expandtab
 ffff
 fsfe
 goarch
+gocheck
 goexe
 gofumpt
 golangci
