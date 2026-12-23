@@ -56,6 +56,8 @@ var versionReplacements = []struct {
 
 var gitSHARegexp = regexp.MustCompile("^[0-9a-f]{40}$")
 
+///////////////////////////////////////////////////////////////////////////////////////////////////
+
 var pseudoVersionRegexp = regexp.MustCompile(
 	`^(v\d+\.\d+\.\d+(?:-[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*?)?)` +
 		`(?:-0\.|\.0\.|-)(\d{14})-([0-9a-f]{12})(?:\+incompatible)?(?:\+dirty)?$`,
