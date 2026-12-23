@@ -381,7 +381,7 @@ tags ctags gtags GRPATH GRTAGS GTAGS:
 # Target: gocheck
 
 gocheck:
-	@command -v gofumpt > /dev/null 2>&1 || \
+	@command -v gocheck > /dev/null 2>&1 || \
 		{ env printf '%s\n' "⚠️ gocheck not found!" \
 			2> /dev/null || :; exit 0; } ; \
 		set -x; env GOTOOLCHAIN=$(GOTOOLCHAIN) $$($(GO) env 2>&1 | \
