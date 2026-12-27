@@ -8,7 +8,7 @@
 * Dependency Updates
   * Updated [`spf13/pflag`](https://github.com/spf13/pflag)
     from `v1.1.1-0.20261222081933-a49b7b44fe81` to
-    `v0.8.3-0.20261227063530-5879a5bb0c84`
+    `v1.1.1-0.20261227212348-c8d525cb9144`
 * Build System Improvements
   * Integrated the `gocheck` linter into the linting process and added
     a corresponding `make` target.
