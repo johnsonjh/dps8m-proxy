@@ -8,7 +8,7 @@
 * Dependency Updates
   * Updated [`spf13/pflag`](https://github.com/spf13/pflag)
     from `v1.1.1-0.20261222081933-a49b7b44fe81` to
-    `v1.1.1-0.20261227212348-c8d525cb9144`
+    `v1.1.1-0.20261229120912-c0c50b8b06a4`
   * Updated [`arl/statsviz`](https://github.com/arl/statsviz)
     from `v0.8.2` to `v0.8.3-0.20261227063530-5879a5bb0c84`.
 * Build System Improvements
