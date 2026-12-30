@@ -44,7 +44,7 @@
   * Updated [`arl/statsviz`](https://github.com/arl/statsviz)
     from `v0.8.2` to `v0.8.3-0.20261222194535-abba80ef39a6`.
   * Updated [`spf13/pflag`](https://github.com/spf13/pflag)
-    from `v1.1.0` to `v1.1.1-0.20261222081933-a49b7b44fe81`.
+    from `v1.1.0` to `v1.1.1-0.20261229210712-db39167e52b6`.
   * Removed [`gorilla/websocket`](https://github.com/gorilla/websocket)
     `v1.5.4-0.20250319132907-e064f32e3674`.
   * Added [`coder/websocket`](https://github.com/coder/websocket)
