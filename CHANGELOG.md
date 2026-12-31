@@ -11,6 +11,8 @@
     `v1.1.1-0.20261229120912-c0c50b8b06a4`
   * Updated [`arl/statsviz`](https://github.com/arl/statsviz)
     from `v0.8.2` to `v0.8.3-0.20261227063530-5879a5bb0c84`.
+  * Updated [`miekg/dns`](https://github.com/miekg/dns)
+    from `v1.1.74` to `v1.1.75`.
 * Build System Improvements
   * Integrated the `gocheck` linter into the linting process and added
     a corresponding `make` target.

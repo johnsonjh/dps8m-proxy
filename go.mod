@@ -36,7 +36,7 @@ require (
 // Indirect dependencies
 require (
 	github.com/coder/websocket v1.8.17 // indirect
-	github.com/miekg/dns v1.1.74 // indirect
+	github.com/miekg/dns v1.1.75 // indirect
 	golang.org/x/net v0.65.0 // indirect
 	kernel.org/pub/linux/libs/security/libcap/psx v1.2.78 // indirect
 )
