@@ -173,7 +173,7 @@ func announceMDNS(listener net.Listener, altHosts map[string]string,
 
 	hostname, err := os.Hostname()
 	if err != nil {
-		log.Printf("%sError getting hostname for mDNS: %v - using default of \"proxy\"",
+		log.Printf(`%sError getting hostname for mDNS: %v - using default of "proxy"`,
 			toolPrefix(), err)
 
 		hostname = "proxy"
