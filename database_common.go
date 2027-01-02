@@ -95,8 +95,8 @@ func SetDbLogLevel(level string) error {
 		}
 	}
 
-	return fmt.Errorf("invalid database log level \"%s\"; specify 0 through 6, or,"+
-		" \"none\", \"panic\", \"fatal\", \"error\", \"warning\", \"info\", or \"debug\"",
+	return fmt.Errorf(`invalid database log level "%s"; specify 0 through 6, or,`+
+		` "none", "panic", "fatal", "error", "warning", "info", or "debug"`,
 		level)
 }
 

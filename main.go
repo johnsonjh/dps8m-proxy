@@ -791,7 +791,7 @@ func releaseConnectionSlot() {
 
 func isUnixSocket(path string) bool {
 	return strings.HasPrefix(path, "/") || strings.HasPrefix(path, ".") ||
-		(runtime.GOOS == "windows" && strings.HasPrefix(path, "\\")) //nolint:goconst,nolintlint
+		(runtime.GOOS == "windows" && strings.HasPrefix(path, `\`)) //nolint:goconst,nolintlint
 }
 
 ///////////////////////////////////////////////////////////////////////////////////////////////////
