@@ -2,8 +2,8 @@
 
 ///////////////////////////////////////////////////////////////////////////////////////////////////
 // DPS8M Proxy - consolelog_reopen.go
-// Copyright (c) 2025-2026 Jeffrey H. Johnson
-// Copyright (c) 2025-2026 The DPS8M Development Team
+// Copyright (c) 2025-2027 Jeffrey H. Johnson
+// Copyright (c) 2025-2027 The DPS8M Development Team
 // SPDX-License-Identifier: MIT
 // scspell-id: 4c24063c-5dca-11f1-98e6-246e96298730
 ///////////////////////////////////////////////////////////////////////////////////////////////////

@@ -1,7 +1,7 @@
 # proxy
 
-<!-- Copyright (c) 2025-2026 Jeffrey H. Johnson -->
-<!-- Copyright (c) 2025-2026 The DPS8M Development Team -->
+<!-- Copyright (c) 2025-2027 Jeffrey H. Johnson -->
+<!-- Copyright (c) 2025-2027 The DPS8M Development Team -->
 <!-- SPDX-License-Identifier: MIT -->
 <!-- scspell-id: 698e77d8-6bd2-11f0-9441-80ee73e9b8e7 -->
 <!-- NB: Do not modify README.md directly; modify README.md.tmpl -->
@@ -125,7 +125,7 @@ A recent version of [Go](https://go.dev/) 🐹 is required to build
   arguments:
 
 ```plaintext
-DPS8M Proxy v1.3.5 (2026-Dec-22 g88f1356) [linux/amd64]
+DPS8M Proxy v1.3.6-dev (2027-Jan-02 gf156c34) [linux/amd64]
 
 Usage for proxy:
 
@@ -345,20 +345,20 @@ are, hopefully, documented here:
   name and version of the Go toolchain used to build the software:
 
 ```plaintext
-DPS8M Proxy v1.3.5 (2026-Dec-22 g88f1356) [linux/amd64]
+DPS8M Proxy v1.3.6-dev (2027-Jan-02 gf156c34) [linux/amd64]
 
 +===========================+=================================+
 | Component                 | Version                         |
 +===========================+=================================+
-| dps8m/proxy               | v1.3.5                          |
-| arl/statsviz              | v0.8.3* (2026-Dec-22, gabba80e) |
+| dps8m/proxy               | v1.3.6-dev                      |
+| arl/statsviz              | v0.8.3* (2026-Dec-27, g5879a5b) |
 | coder/websocket           | v1.8.17                         |
 | google/gops               | v0.3.29                         |
 | hashicorp/mdns            | v1.0.7                          |
 | klauspost/compress        | v1.21.0                         |
-| miekg/dns                 | v1.1.74                         |
+| miekg/dns                 | v1.1.75                         |
 | sorairolake/lzip-go       | v0.3.8                          |
-| spf13/pflag               | v1.1.1* (2026-Dec-22, ga49b7b4) |
+| spf13/pflag               | v1.1.1* (2026-Dec-29, gdb39167) |
 | ulikunitz/xz              | v0.5.18                         |
 | go.etcd.io/bbolt          | v1.5.1                          |
 | golang.org/x/crypto       | v0.62.0                         |
@@ -659,23 +659,23 @@ predecessor (code statistics 📈 provided by
 <tbody><tr>
 <th>Go</th>
 <th>24</th>
-<th>14545</th>
-<th>3236</th>
-<th>869</th>
-<th>10440</th>
+<th>14555</th>
+<th>3237</th>
+<th>870</th>
+<th>10448</th>
 <th>2449</th>
-<th>351338</th>
-<th>6048</th>
+<th>351426</th>
+<th>6049</th>
 </tr><tr>
 <th>Shell</th>
 <th>4</th>
-<th>483</th>
+<th>484</th>
 <th>99</th>
 <th>159</th>
-<th>225</th>
+<th>226</th>
 <th>35</th>
-<th>14537</th>
-<th>221</th>
+<th>14606</th>
+<th>222</th>
 </tr><tr>
 <th>INI</th>
 <th>3</th>
@@ -684,28 +684,28 @@ predecessor (code statistics 📈 provided by
 <th>61</th>
 <th>30</th>
 <th>0</th>
-<th>3574</th>
+<th>3604</th>
 <th>55</th>
 </tr><tr>
 <th>Makefile</th>
 <th>1</th>
-<th>638</th>
-<th>91</th>
-<th>109</th>
-<th>438</th>
-<th>196</th>
-<th>22655</th>
-<th>392</th>
+<th>650</th>
+<th>93</th>
+<th>111</th>
+<th>446</th>
+<th>200</th>
+<th>23082</th>
+<th>398</th>
 </tr><tr>
 <th>Markdown</th>
 <th>1</th>
-<th>700</th>
+<th>701</th>
 <th>138</th>
 <th>0</th>
-<th>562</th>
+<th>563</th>
 <th>0</th>
-<th>32476</th>
-<th>547</th>
+<th>32528</th>
+<th>548</th>
 </tr><tr>
 <th>Systemd</th>
 <th>1</th>
@@ -730,13 +730,13 @@ predecessor (code statistics 📈 provided by
 <tfoot><tr>
 <th>Total</th>
 <th>35</th>
-<th>16767</th>
-<th>3614</th>
-<th>1324</th>
-<th>11829</th>
-<th>2680</th>
-<th>436728</th>
-<th>7441</th>
+<th>16791</th>
+<th>3617</th>
+<th>1327</th>
+<th>11847</th>
+<th>2684</th>
+<th>437394</th>
+<th>7452</th>
 </tr></tfoot></table>
 
 
@@ -802,6 +802,7 @@ predecessor (code statistics 📈 provided by
   shell environment (at a minimum `sh`, `make`, `diff`, `grep`, `awk`,
   & `sed`), and [`reuse`](https://github.com/fsfe/reuse-tool),
   [`staticcheck`](https://staticcheck.dev/),
+  [`gocheck`](https://github.com/abemedia/gocheck),
   [`gopls`](https://go.dev/gopls/),
   [`revive`](https://revive.run/),
   [`errcheck`](https://github.com/kisielk/errcheck),

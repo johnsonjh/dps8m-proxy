@@ -2,8 +2,8 @@
 
 ///////////////////////////////////////////////////////////////////////////////////////////////////
 // DPS8M Proxy - database_common.go
-// Copyright (c) 2025-2026 Jeffrey H. Johnson
-// Copyright (c) 2025-2026 The DPS8M Development Team
+// Copyright (c) 2025-2027 Jeffrey H. Johnson
+// Copyright (c) 2025-2027 The DPS8M Development Team
 // SPDX-License-Identifier: MIT
 // scspell-id: 77a5f39c-6bd1-11f0-8f95-80ee73e9b8e7
 ///////////////////////////////////////////////////////////////////////////////////////////////////
@@ -95,8 +95,8 @@ func SetDbLogLevel(level string) error {
 		}
 	}
 
-	return fmt.Errorf("invalid database log level \"%s\"; specify 0 through 6, or,"+
-		" \"none\", \"panic\", \"fatal\", \"error\", \"warning\", \"info\", or \"debug\"",
+	return fmt.Errorf(`invalid database log level "%s"; specify 0 through 6, or,`+
+		` "none", "panic", "fatal", "error", "warning", "info", or "debug"`,
 		level)
 }
 

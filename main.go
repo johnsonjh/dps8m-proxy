@@ -1,7 +1,7 @@
 ///////////////////////////////////////////////////////////////////////////////////////////////////
 // DPS8M Proxy - main.go
-// Copyright (c) 2025-2026 Jeffrey H. Johnson
-// Copyright (c) 2025-2026 The DPS8M Development Team
+// Copyright (c) 2025-2027 Jeffrey H. Johnson
+// Copyright (c) 2025-2027 The DPS8M Development Team
 // SPDX-License-Identifier: MIT
 // scspell-id: 92e1502a-6bd1-11f0-8b9e-80ee73e9b8e7
 ///////////////////////////////////////////////////////////////////////////////////////////////////
@@ -791,7 +791,7 @@ func releaseConnectionSlot() {
 
 func isUnixSocket(path string) bool {
 	return strings.HasPrefix(path, "/") || strings.HasPrefix(path, ".") ||
-		(runtime.GOOS == "windows" && strings.HasPrefix(path, "\\")) //nolint:goconst,nolintlint
+		(runtime.GOOS == "windows" && strings.HasPrefix(path, `\`)) //nolint:goconst,nolintlint
 }
 
 ///////////////////////////////////////////////////////////////////////////////////////////////////
@@ -1024,21 +1024,21 @@ func init() { //nolint:gochecknoinits
 	pflag.Var((*octalPermValue)(&certPerm),
 		"cert-perm",
 		"Permissions (octal) for new certificate files\r\n"+
-			"        [e.g., \"600\", \"644\"]")
+			`        [e.g., "600", "644"]`)
 
 	pflag_mustLookup("cert-perm").DefValue = "600"
 
 	pflag.Var((*rsaBitsValue)(&certRSABits),
 		"cert-rsa-bits",
 		"RSA key size in bits for new certificates\r\n"+
-			"        [\"1024\" to \"4096\"]")
+			`        ["1024" to "4096"]`)
 
 	pflag_mustLookup("cert-rsa-bits").DefValue = "3072"
 
 	pflag.Var((*ecdsaBitsValue)(&certECDSABits),
 		"cert-ecdsa-bits",
 		"ECDSA key size in bits for new certificates\r\n"+
-			"        [\"256\", \"384\", \"521\"]")
+			`        ["256", "384", "521"]`)
 
 	pflag_mustLookup("cert-ecdsa-bits").DefValue = "384"
 
@@ -1048,12 +1048,12 @@ func init() { //nolint:gochecknoinits
 			"        [e.g., \":2222\", \"[::1]:8000\"]\r\n"+
 			"        (multiple allowed)")
 
-	pflag_mustLookup("ssh-addr").DefValue = "\":2222\""
+	pflag_mustLookup("ssh-addr").DefValue = `":2222"`
 
 	pflag.DurationVar(&sshDelay,
 		"ssh-delay", 0,
 		"Delay for incoming SSH connections\r\n"+
-			"        [\"0s\" to \"1m\"] (no default)")
+			`        ["0s" to "1m"] (no default)`)
 
 	pflag.BoolVar(&noBanner,
 		"no-banner", false,
@@ -1071,12 +1071,12 @@ func init() { //nolint:gochecknoinits
 	pflag.Var(&altHostFlag{},
 		"alt-host",
 		"Alternate TELNET target(s) [sshuser@host:port\r\n"+
-			"        or \"sshuser@/path\"] (multiple allowed)")
+			`        or "sshuser@/path"] (multiple allowed)`)
 
 	pflag.StringVar(&iconv,
 		"iconv", "",
 		"Character map conversion of text to UTF-8\r\n"+
-			"        [e.g., \"IBM Code Page 437\"] (no default)")
+			`        [e.g., "IBM Code Page 437"] (no default)`)
 
 	pflag.BoolVar(&debugNegotiation,
 		"debug-telnet", false,
@@ -1085,7 +1085,7 @@ func init() { //nolint:gochecknoinits
 	pflag.StringVar(&debugAddr,
 		"debug-server", "",
 		"Enable HTTP debug server listening address\r\n"+
-			"        [e.g., \":6060\", \"[::1]:6060\"]")
+			`        [e.g., ":6060", "[::1]:6060"]`)
 
 	pflag.BoolVar(&enableFilter,
 		"filter", false,
@@ -1119,7 +1119,7 @@ func init() { //nolint:gochecknoinits
 	pflag.BoolVar(&noLog,
 		"no-log", false,
 		"Disable all session logging\r\n"+
-			"        (for console logging see \"--console-log\")")
+			`        (for console logging see "--console-log")`)
 
 	pflag.BoolVar(&noConsole,
 		"no-console", false,
@@ -1154,14 +1154,14 @@ func init() { //nolint:gochecknoinits
 	pflag.Var((*octalPermValue)(&logPerm),
 		"log-perm",
 		"Permissions (octal) for new log files\r\n"+
-			"        [e.g., \"600\", \"644\"]")
+			`        [e.g., "600", "644"]`)
 
 	pflag_mustLookup("log-perm").DefValue = "600"
 
 	pflag.Var((*octalPermValue)(&logDirPerm),
 		"log-dir-perm",
 		"Permissions (octal) for new log directories\r\n"+
-			"        [e.g., \"750\", \"755\"]")
+			`        [e.g., "750", "755"]`)
 
 	pflag_mustLookup("log-dir-perm").DefValue = "750"
 
@@ -1179,7 +1179,7 @@ func init() { //nolint:gochecknoinits
 		pflag.Var((*octalPermValue)(&dbPerm),
 			"db-perm",
 			"Permissions (octal) for new database files\r\n"+
-				"        [e.g., \"600\", \"644\"]")
+				`        [e.g., "600", "644"]`)
 
 		pflag_mustLookup("db-perm").DefValue = "600"
 
@@ -1211,7 +1211,7 @@ func init() { //nolint:gochecknoinits
 	pflag.DurationVar(&backendDialTimeout,
 		"dial-timeout", defaultBackendDialTimeout,
 		"Maximum time to wait for the TELNET target\r\n"+
-			"        (\"0\" disables the timeout)")
+			`        ("0" disables the timeout)`)
 
 	pflag.Uint64Var(&maxConnections,
 		"max-connections", 0,
@@ -1552,7 +1552,7 @@ func main() {
 
 			_, _ = fmt.Fprintf(os.Stdout, "\r\n")
 
-			log.Fatalf("%sERROR: Illegal --iconv charmap string: \"%s\"",
+			log.Fatalf(`%sERROR: Illegal --iconv charmap string: "%s"`,
 				errorPrefix(), iconv) // LINTED: Fatalf
 		}
 	}
@@ -1693,11 +1693,13 @@ func main() {
 			errorPrefix(), telnetHostPort) // LINTED: Fatalf
 	}
 
-	edSigner, err := loadOrCreateHostKey(filepath.Join(
-		certDir,
-		"ssh_host_ed25519_key.pem",
-	),
-		"ed25519")
+	edSigner, err := loadOrCreateHostKey(
+		filepath.Join(
+			certDir,
+			"ssh_host_ed25519_key.pem",
+		),
+		"ed25519",
+	)
 	if err != nil {
 		if isConsoleLogQuiet.Load() {
 			_, _ = fmt.Fprintf(os.Stdout,
@@ -1713,11 +1715,13 @@ func main() {
 			errorPrefix(), err) // LINTED: Fatalf
 	}
 
-	rsaSigner, err := loadOrCreateHostKey(filepath.Join(
-		certDir,
-		"ssh_host_rsa_key.pem",
-	),
-		"rsa")
+	rsaSigner, err := loadOrCreateHostKey(
+		filepath.Join(
+			certDir,
+			"ssh_host_rsa_key.pem",
+		),
+		"rsa",
+	)
 	if err != nil {
 		if isConsoleLogQuiet.Load() {
 			_, _ = fmt.Fprintf(os.Stdout,
@@ -1733,11 +1737,13 @@ func main() {
 			errorPrefix(), err) // LINTED: Fatalf
 	}
 
-	ecdsaSigner, err := loadOrCreateHostKey(filepath.Join(
-		certDir,
-		"ssh_host_ecdsa_key.pem",
-	),
-		"ecdsa")
+	ecdsaSigner, err := loadOrCreateHostKey(
+		filepath.Join(
+			certDir,
+			"ssh_host_ecdsa_key.pem",
+		),
+		"ecdsa",
+	)
 	if err != nil {
 		if isConsoleLogQuiet.Load() {
 			_, _ = fmt.Fprintf(os.Stdout,
@@ -1753,11 +1759,13 @@ func main() {
 			errorPrefix(), err) // LINTED: Fatalf
 	}
 
-	mldsaSigner, err := loadOrCreateHostKey(filepath.Join(
-		certDir,
-		"ssh_host_mldsa44_ed25519.key",
-	),
-		"mldsa44-ed25519")
+	mldsaSigner, err := loadOrCreateHostKey(
+		filepath.Join(
+			certDir,
+			"ssh_host_mldsa44_ed25519.key",
+		),
+		"mldsa44-ed25519",
+	)
 	if err != nil {
 		if errors.Is(err, errors.ErrUnsupported) {
 			log.Printf("%sWARNING: ML-DSA host key support is unavailable: %v",
@@ -4349,14 +4357,14 @@ func handleConn(rawConn net.Conn, edSigner, rsaSigner, ecdsaSigner, mldsaSigner 
 	defer cancel()
 
 	conn := &Connection{
-		ID:         sid,
-		sshConn:    sshConn,
 		startTime:  time.Now(),
 		cancelCtx:  ctx,
+		sshConn:    sshConn,
 		cancelFunc: cancel,
-		userName:   userName,
+		ID:         sid,
 		hostName:   hostName,
 		nawsKick:   make(chan struct{}, 1),
+		userName:   userName,
 	}
 
 	defer func() {
@@ -4538,7 +4546,7 @@ func handleConn(rawConn net.Conn, edSigner, rsaSigner, ecdsaSigner, mldsaSigner 
 	}
 
 	handshakeLog := fmt.Sprintf(
-		"VALIDATE [%s] %s@%s \"ssh\":%s",
+		`VALIDATE [%s] %s@%s "ssh":%s`,
 		sid,
 		func() string {
 			if conn.userName == "" {
@@ -7978,7 +7986,7 @@ func parseIPListFile(filePath string) ([]*net.IPNet, error) {
 			continue
 		}
 
-		return nil, fmt.Errorf("BAD IP OR CIDR BLOCK \"%s\" ON LINE %d [%s]",
+		return nil, fmt.Errorf(`BAD IP OR CIDR BLOCK "%s" ON LINE %d [%s]`,
 			line, lineNumber, filePath)
 	}
 

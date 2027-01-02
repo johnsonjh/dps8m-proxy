@@ -1,7 +1,7 @@
 ///////////////////////////////////////////////////////////////////////////////////////////////////
 // DPS8M Proxy - mdns.go
-// Copyright (c) 2025-2026 Jeffrey H. Johnson
-// Copyright (c) 2025-2026 The DPS8M Development Team
+// Copyright (c) 2025-2027 Jeffrey H. Johnson
+// Copyright (c) 2025-2027 The DPS8M Development Team
 // SPDX-License-Identifier: MIT
 // scspell-id: 367608fa-76ec-11f0-80c4-80ee73e9b8e7
 ///////////////////////////////////////////////////////////////////////////////////////////////////
@@ -173,7 +173,7 @@ func announceMDNS(listener net.Listener, altHosts map[string]string,
 
 	hostname, err := os.Hostname()
 	if err != nil {
-		log.Printf("%sError getting hostname for mDNS: %v - using default of \"proxy\"",
+		log.Printf(`%sError getting hostname for mDNS: %v - using default of "proxy"`,
 			toolPrefix(), err)
 
 		hostname = "proxy"

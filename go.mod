@@ -1,7 +1,7 @@
 ///////////////////////////////////////////////////////////////////////////////////////////////////
 // DPS8M Proxy - go.mod
-// Copyright (c) 2025-2026 Jeffrey H. Johnson
-// Copyright (c) 2025-2026 The DPS8M Development Team
+// Copyright (c) 2025-2027 Jeffrey H. Johnson
+// Copyright (c) 2025-2027 The DPS8M Development Team
 // SPDX-License-Identifier: MIT
 // scspell-id: 07ec62c0-6dbb-11f0-b70f-80ee73e9b8e7
 ///////////////////////////////////////////////////////////////////////////////////////////////////
@@ -17,12 +17,12 @@ go 1.27.5
 
 // Direct dependencies
 require (
-	github.com/arl/statsviz v0.8.3-0.20261222194535-abba80ef39a6
+	github.com/arl/statsviz v0.8.3-0.20261227063530-5879a5bb0c84
 	github.com/google/gops v0.3.29
 	github.com/hashicorp/mdns v1.0.7
 	github.com/klauspost/compress v1.21.0
 	github.com/sorairolake/lzip-go v0.3.8
-	github.com/spf13/pflag v1.1.1-0.20261222081933-a49b7b44fe81
+	github.com/spf13/pflag v1.1.1-0.20261229210712-db39167e52b6
 	github.com/ulikunitz/xz v0.5.18
 	go.etcd.io/bbolt v1.5.1
 	go.uber.org/goleak v1.3.1-0.20260915222441-b656bfda2fbf
@@ -36,7 +36,7 @@ require (
 // Indirect dependencies
 require (
 	github.com/coder/websocket v1.8.17 // indirect
-	github.com/miekg/dns v1.1.74 // indirect
+	github.com/miekg/dns v1.1.75 // indirect
 	golang.org/x/net v0.65.0 // indirect
 	kernel.org/pub/linux/libs/security/libcap/psx v1.2.78 // indirect
 )

@@ -1,7 +1,7 @@
 ##############################################################################
 # DPS8M Proxy - Makefile
-# Copyright (c) 2025-2026 Jeffrey H. Johnson
-# Copyright (c) 2025-2026 The DPS8M Development Team
+# Copyright (c) 2025-2027 Jeffrey H. Johnson
+# Copyright (c) 2025-2027 The DPS8M Development Team
 # SPDX-License-Identifier: MIT
 # scspell-id: 5865f38c-6bd2-11f0-882d-80ee73e9b8e7
 ##############################################################################
@@ -124,6 +124,7 @@ lint check:
 		staticcheck \
 		govet \
 		gofix \
+		gocheck \
 		goverify \
 		gotidydiff \
 		deadcode \
@@ -375,6 +376,17 @@ tags ctags gtags GRPATH GRTAGS GTAGS:
 		{ env printf '%s\n' "🏷️ Building gogtags database..." \
 			2> /dev/null || :; \
 		gogtags > /dev/null 2>&1 || :; } || :
+
+##############################################################################
+# Target: gocheck
+
+gocheck:
+	@command -v gocheck > /dev/null 2>&1 || \
+		{ env printf '%s\n' "⚠️ gocheck not found!" \
+			2> /dev/null || :; exit 0; } ; \
+		set -x; env GOTOOLCHAIN=$(GOTOOLCHAIN) $$($(GO) env 2>&1 | \
+		grep -q "GOSUMDB=.*off.*" && printf '%s\n' \
+		'GOSUMDB=sum.golang.org' || :) gocheck -fieldorder -fix -diff .
 
 ##############################################################################
 # Target: gofix

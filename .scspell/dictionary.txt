@@ -185,8 +185,10 @@ distclean
 dockerenv
 errcheck
 etcdir
+fieldorder
 fnldir
 glab
+gocheck
 gofmt
 gofumpt
 gogtags
@@ -271,6 +273,7 @@ libcap
 setcap
 
 FILEID: 698e77d8-6bd2-11f0-9441-80ee73e9b8e7
+abemedia
 boyter
 brightgreen
 ckscripts
@@ -281,6 +284,7 @@ expandtab
 ffff
 fsfe
 goarch
+gocheck
 goexe
 gofumpt
 golangci
@@ -424,6 +428,7 @@ statsviz
 ulikunitz
 
 FILEID: 776ab862-930a-11f0-aecf-80ee73e9b8e7
+abemedia
 boyter
 deadcode
 dpread
@@ -431,6 +436,7 @@ dpwrite
 errcheck
 expandtab
 githubusercontent
+gocheck
 golangci
 govulncheck
 honnef
@@ -515,6 +521,7 @@ codeowners
 
 FILEID: 82d273a4-3902-11f1-a5f6-80ee73e9b8e7
 abba
+abemedia
 appendf
 bfda
 bsdtar
@@ -528,9 +535,11 @@ errorf
 expandtab
 fcfbc
 fdac
+fieldorder
 filepath
 fkickers
 gcompat
+gocheck
 goexe
 goimports
 golangci
@@ -546,6 +555,7 @@ ioutil
 ireturn
 klauspost
 libcap
+lintsetup
 loglevel
 logrotate
 maxcomlen
@@ -582,6 +592,7 @@ tmpl
 ttype
 ulikunitz
 unqueryvet
+usebacktick
 usernames
 vendored
 versioning

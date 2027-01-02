@@ -1,12 +1,32 @@
-<!-- Copyright (c) 2025-2026 Jeffrey H. Johnson -->
-<!-- Copyright (c) 2025-2026 The DPS8M Development Team -->
+<!-- Copyright (c) 2025-2027 Jeffrey H. Johnson -->
+<!-- Copyright (c) 2025-2027 The DPS8M Development Team -->
 <!-- SPDX-License-Identifier: MIT-0 -->
 <!-- scspell-id: 82d273a4-3902-11f1-a5f6-80ee73e9b8e7 -->
 
-# v1.3.5 (2026-12-22)
+# v1.3.6
+
+* Dependency Updates
+  * Updated [`spf13/pflag`](https://github.com/spf13/pflag)
+    from `v1.1.1-0.20261222081933-a49b7b44fe81` to
+    `v1.1.1-0.20261229120912-c0c50b8b06a4`
+  * Updated [`arl/statsviz`](https://github.com/arl/statsviz)
+    from `v0.8.2` to `v0.8.3-0.20261227063530-5879a5bb0c84`.
+  * Updated [`miekg/dns`](https://github.com/miekg/dns)
+    from `v1.1.74` to `v1.1.75`.
+* Build System Improvements
+  * Integrated the `gocheck` and `usebacktick` linter into the linting
+    process and added a corresponding `make gocheck` target.
+  * Install the [`gocheck`](https://github.com/abemedia/gocheck)
+    linter tool in the `.lintsetup.sh` script.
+* Code Quality & Maintenance
+  * Improved code formatting across the project by using the
+    `usebacktick` linter and the `fieldorder`
+    [`gocheck`](https://github.com/abemedia/gocheck) linter.
+
+# v1.3.5 (2026-12-22 22:13:05)
 
 * Documentation Updates
-  * Fixed typo in CHANGELOG.md and regenerated project documentation.
+  * Fixed typo in `CHANGELOG.md` and regenerated project documentation.
 
 # v1.3.4 (2026-12-22 22:04:01)
 
@@ -26,7 +46,7 @@
   * Updated [`arl/statsviz`](https://github.com/arl/statsviz)
     from `v0.8.2` to `v0.8.3-0.20261222194535-abba80ef39a6`.
   * Updated [`spf13/pflag`](https://github.com/spf13/pflag)
-    from `v1.1.0` to `v1.1.1-0.20261222081933-a49b7b44fe81`.
+    from `v1.1.0` to `v1.1.1-0.20261229210712-db39167e52b6`.
   * Removed [`gorilla/websocket`](https://github.com/gorilla/websocket)
     `v1.5.4-0.20250319132907-e064f32e3674`.
   * Added [`coder/websocket`](https://github.com/coder/websocket)
