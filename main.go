@@ -1693,11 +1693,13 @@ func main() {
 			errorPrefix(), telnetHostPort) // LINTED: Fatalf
 	}
 
-	edSigner, err := loadOrCreateHostKey(filepath.Join(
-		certDir,
-		"ssh_host_ed25519_key.pem",
-	),
-		"ed25519")
+	edSigner, err := loadOrCreateHostKey(
+		filepath.Join(
+			certDir,
+			"ssh_host_ed25519_key.pem",
+		),
+		"ed25519",
+	)
 	if err != nil {
 		if isConsoleLogQuiet.Load() {
 			_, _ = fmt.Fprintf(os.Stdout,
@@ -1713,11 +1715,13 @@ func main() {
 			errorPrefix(), err) // LINTED: Fatalf
 	}
 
-	rsaSigner, err := loadOrCreateHostKey(filepath.Join(
-		certDir,
-		"ssh_host_rsa_key.pem",
-	),
-		"rsa")
+	rsaSigner, err := loadOrCreateHostKey(
+		filepath.Join(
+			certDir,
+			"ssh_host_rsa_key.pem",
+		),
+		"rsa",
+	)
 	if err != nil {
 		if isConsoleLogQuiet.Load() {
 			_, _ = fmt.Fprintf(os.Stdout,
@@ -1733,11 +1737,13 @@ func main() {
 			errorPrefix(), err) // LINTED: Fatalf
 	}
 
-	ecdsaSigner, err := loadOrCreateHostKey(filepath.Join(
-		certDir,
-		"ssh_host_ecdsa_key.pem",
-	),
-		"ecdsa")
+	ecdsaSigner, err := loadOrCreateHostKey(
+		filepath.Join(
+			certDir,
+			"ssh_host_ecdsa_key.pem",
+		),
+		"ecdsa",
+	)
 	if err != nil {
 		if isConsoleLogQuiet.Load() {
 			_, _ = fmt.Fprintf(os.Stdout,
@@ -1753,11 +1759,13 @@ func main() {
 			errorPrefix(), err) // LINTED: Fatalf
 	}
 
-	mldsaSigner, err := loadOrCreateHostKey(filepath.Join(
-		certDir,
-		"ssh_host_mldsa44_ed25519.key",
-	),
-		"mldsa44-ed25519")
+	mldsaSigner, err := loadOrCreateHostKey(
+		filepath.Join(
+			certDir,
+			"ssh_host_mldsa44_ed25519.key",
+		),
+		"mldsa44-ed25519",
+	)
 	if err != nil {
 		if errors.Is(err, errors.ErrUnsupported) {
 			log.Printf("%sWARNING: ML-DSA host key support is unavailable: %v",
