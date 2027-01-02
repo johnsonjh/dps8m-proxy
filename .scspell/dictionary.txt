@@ -592,6 +592,7 @@ tmpl
 ttype
 ulikunitz
 unqueryvet
+usebacktick
 usernames
 vendored
 versioning
