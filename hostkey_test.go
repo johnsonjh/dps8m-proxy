@@ -1,7 +1,7 @@
 ///////////////////////////////////////////////////////////////////////////////////////////////////
 // DPS8M Proxy - hostkey_test.go
-// Copyright (c) 2026 Jeffrey H. Johnson
-// Copyright (c) 2026 The DPS8M Development Team
+// Copyright (c) 2026-2027 Jeffrey H. Johnson
+// Copyright (c) 2026-2027 The DPS8M Development Team
 // SPDX-License-Identifier: MIT
 // scspell-id: 06bb6a34-f061-11f1-b2e6-80ee73e9b8e7
 ///////////////////////////////////////////////////////////////////////////////////////////////////
